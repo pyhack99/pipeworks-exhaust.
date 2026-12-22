@@ -1,0 +1,17 @@
+{
+  "id": "./index.html",
+  "name": "PIPEWORKS",
+  "short_name": "PIPEWORKS",
+  "description": "Marked, galleri og kontakt hos PIPEWORKS.",
+  "lang": "da-DK",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f6f1",
+  "theme_color": "#f7f6f1",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}
+  ]
+}

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f6f1">
+  <meta name="description" content="Find scooterudstødninger hos PIPEWORKS.">
+  <title>Marked | PIPEWORKS</title>
+  <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icons/icon-192.png"><link rel="stylesheet" href="style.css">
+</head>
+<body data-page="marketplace">
+<header class="site-header"><div class="container nav">
+  <a class="brand" href="index.html"><span class="brand-mark"><span>PW</span></span><span>PIPEWORKS</span></a>
+  <button class="menu-toggle" data-menu-toggle aria-label="Åbn menu"><svg class="inline-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <nav class="nav-links" data-nav>
+    <a href="index.html" data-navlink="index">Forside</a><a href="marketplace.html" data-navlink="marketplace">Marked</a><a href="portfolio.html" data-navlink="portfolio">Galleri</a><a href="request.html" data-navlink="request">Efterlys udstødning</a><a href="sell.html" data-navlink="sell">Sælg udstødning</a>
+  </nav>
+  <div class="nav-actions"><a class="btn small" href="marketplace.html">Se markedet ↗</a></div>
+</div></header>
+<main>
+  <section class="page-hero"><div class="container"><div class="breadcrumbs"><a href="index.html">Forside</a> / Marked</div><span class="eyebrow">PIPEWORKS · scooterdele</span><h1>FIND DIN <span class="accent">UDSTØDNING.</span></h1><p class="lead">Vælg de filtre, der passer til din scooter, og find den rigtige del.</p></div></section>
+  <section class="section"><div class="container">
+    <div class="filter-panel">
+      <div class="filter-heading">
+        <div class="filter-title-wrap"><span class="filter-icon" aria-hidden="true"><svg viewBox="0 0 24 24" role="img"><path d="M4 6h16M7 12h10m-7 6h4"/></svg></span><div><span class="eyebrow">Gør søgningen enkel</span><h2>VÆLG DINE <span class="accent">FILTRE.</span></h2><p class="filter-intro">Søg på udstødningsmærke og scootermodel, eller vælg motortype.</p></div></div>
+        <button class="btn ghost small" type="button" id="clear-filters">Nulstil filtre</button>
+      </div>
+      <div class="filter-grid">
+        <div class="field"><label for="filter-exhaust-brand">Udstødningsmærke</label><input id="filter-exhaust-brand" type="text" placeholder="Søg efter mærke"></div>
+        <div class="field"><label for="filter-scooter">Scootermodel</label><input id="filter-scooter" type="text" placeholder="Søg efter scootermodel"></div>
+        <div class="field"><label for="filter-type">Motortype</label><select id="filter-type"><option value="">Alle motortyper</option><option value="2-stroke">2-takt</option><option value="4-stroke">4-takt</option></select></div>
+        <div class="field"><label for="filter-condition">Udstødningens stand</label><select id="filter-condition"><option value="">Alle stande</option><option value="new">Ny</option><option value="good">God stand</option><option value="used">Brugt / slidt</option><option value="cleaned">Rengjort</option><option value="restored">Renoveret</option><option value="repaired">Repareret</option><option value="broken">Defekt</option></select></div>
+      </div>
+      <label class="check-row favorites-filter" for="show-favorites-only"><input id="show-favorites-only" type="checkbox"><span>Vis kun favoritter</span></label>
+      <div class="price-filter">
+        <div class="price-title"><div class="price-title-label"><span class="price-icon" aria-hidden="true"><svg viewBox="0 0 24 24" role="img"><path d="M20 13 11 22 2 13V3h10l8 10Z"/><circle cx="7" cy="8" r="1.3"/></svg></span><div><label>Prisinterval</label><p>Træk i de blå håndtag for at vælge fra- og til-pris.</p></div></div><strong><span id="price-min-label">0 kr.</span><span class="price-separator">–</span><span id="price-max-label">10.000 kr.</span></strong></div>
+        <div class="dual-range" id="price-range"><div class="range-track"><span class="range-fill" id="price-range-fill"></span></div><input id="price-min" type="range" min="0" max="10000" step="100" value="0" aria-label="Minimumspris"><input id="price-max" type="range" min="0" max="10000" step="100" value="10000" aria-label="Maksimumspris"></div>
+        <div class="range-ends"><span>0 kr.</span><span>10.000 kr.</span></div>
+      </div>
+    </div>
+    <div class="section-head market-results"><p id="market-count">Henter annoncer…</p><a class="inline-link" href="request.html">Kan du ikke finde den? Efterlys en udstødning</a></div>
+    <div class="cards" id="market-products"><div class="loading">Henter produkter…</div></div>
+  </div></section>
+</main>
+<footer class="footer"><div class="container"><div class="footer-grid">
+  <div><a class="brand" href="index.html"><span class="brand-mark"><span>PW</span></span><span>PIPEWORKS</span></a><p>Scooter- og knallertudstødninger, udvalgt med omhu, renoveret og beskrevet ærligt.</p><p class="footer-location"><svg class="inline-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg> Kokkedal, Danmark</p></div>
+  <div><h3>Udforsk</h3><a href="marketplace.html">Marked</a><a href="portfolio.html">Galleri</a><a href="index.html#about">Om PIPEWORKS</a></div>
+  <div><h3>Kom i gang</h3><a href="request.html">Efterlys en udstødning</a><a href="sell.html">Sælg din udstødning</a><a href="index.html#contact">Kontakt</a></div>
+</div><div class="footer-bottom"><span>© <span data-year></span> PIPEWORKS. Alle rettigheder forbeholdes.</span><span>Skabt til køreturen.</span></div></div></footer>
+<div class="toast hidden" data-toast role="status"></div><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script><script src="config.js"></script><script src="script.js"></script>
+</body></html>

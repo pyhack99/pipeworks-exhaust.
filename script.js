@@ -1,0 +1,156 @@
+
+/* PIPEWORKS shared frontend. Configure Supabase below before using live data. */
+const SUPABASE_URL = window.PIPEWORKS_CONFIG?.SUPABASE_URL || "";
+const SUPABASE_PUBLISHABLE_KEY = window.PIPEWORKS_CONFIG?.SUPABASE_PUBLISHABLE_KEY || "";
+const STORAGE_BUCKET = "intake-photos";
+const PRODUCT_BUCKET = "product-images";
+const DEMO_PRODUCTS = [];
+let db = null;
+const configured = /^https:\/\//.test(SUPABASE_URL) && SUPABASE_PUBLISHABLE_KEY.length > 20 && window.supabase?.createClient;
+if (configured) db = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+const $ = (s,root=document)=>root.querySelector(s);
+const $$ = (s,root=document)=>[...root.querySelectorAll(s)];
+const escapeHTML = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money = n => new Intl.NumberFormat("da-DK",{style:"currency",currency:"DKK",maximumFractionDigits:0}).format(Number(n||0));
+function toast(msg){const el=$("[data-toast]");if(!el)return;el.textContent=msg;el.classList.remove("hidden");clearTimeout(window._toastTimer);window._toastTimer=setTimeout(()=>el.classList.add("hidden"),3800)}
+function setStatus(form,msg,error=false){const el=$("[data-form-status]",form);if(el){el.textContent=msg;el.style.color=error?"#b42332":"#16834a"}}
+function demoMode(){return !db}
+async function getProducts(includeSold=false){
+ if(!db)return [];
+ let q=db.from("products").select("*").order("created_at",{ascending:false});
+ if(!includeSold)q=q.eq("status","available");
+ const {data,error}=await q;if(error){console.error(error);return []}
+ const ids=(data||[]).map(x=>x.id);
+ if(!ids.length)return data||[];
+ const {data:fits}=await db.from("product_fitments").select("product_id,fitment_label").in("product_id",ids);
+ return (data||[]).map(p=>({...p,fitments:(fits||[]).filter(f=>f.product_id===p.id).map(f=>f.fitment_label)}));
+}
+function productCard(p){
+ const image=p.image_url||"";
+ const isFavorite=wishlistIds().includes(String(p.id));
+ const statusLabels={available:"Tilgængelig",reserved:"Reserveret",sold:"Solgt",draft:"Kladde"};
+ return `<article class="card"><a href="product.html?id=${encodeURIComponent(p.id)}"><div class="product-image">${image?`<img src="${escapeHTML(image)}" alt="${escapeHTML(p.title)}" loading="lazy">`:`<div class="image-empty" aria-label="Intet produktbillede tilføjet">INTET BILLEDE ENDNU</div>`}<span class="pill ${p.status==="sold"?"":"red"}">${escapeHTML(statusLabels[p.status]||p.status||"Tilgængelig")}</span></div></a><div class="card-body"><span class="hint">${escapeHTML(p.brand||"PIPEWORKS")} ${p.model?"/ "+escapeHTML(p.model):""}</span><h3>${escapeHTML(p.title)}</h3><p>${escapeHTML(({"2-stroke":"2-takt","4-stroke":"4-takt",other:"Andet"})[p.engine_type]||p.engine_type||"")} · ${escapeHTML(({used:"Brugt",cleaned:"Rengjort",restored:"Renoveret",repaired:"Repareret",broken:"Defekt",good:"God stand",worn:"Slidt",new:"Ny"})[(p.condition||"").toLowerCase()]||p.condition||"Stand ikke angivet")}</p><div class="product-meta"><span class="price">${money(p.price)}</span><span class="pill">${(p.fitments||[]).length} modeller</span></div><div class="card-actions"><a class="btn small" href="product.html?id=${encodeURIComponent(p.id)}">Se detaljer</a><button class="btn small secondary favorite-button ${isFavorite?"is-favorite":""}" data-wishlist="${escapeHTML(p.id)}" aria-label="${isFavorite?"Fjern fra favoritter":"Gem som favorit"}" aria-pressed="${isFavorite}"><svg class="inline-icon heart-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.8c0 5.2-8.8 11-8.8 11s-8.8-5.8-8.8-11A4.8 4.8 0 0 1 12 6.4a4.8 4.8 0 0 1 8.8 2.4Z"/></svg></button></div></div></article>`;
+}
+async function renderProducts(target,products){const el=$(target);if(!el)return;el.innerHTML=products.length?products.map(productCard).join(""):`<div class="empty" style="grid-column:1/-1">Ingen produkter fundet. Prøv at ændre dine filtre, eller <a class="inline-link" href="request.html">efterlys en udstødning</a>.</div>`;bindWishlist()}
+function wishlistIds(){try{return JSON.parse(localStorage.getItem("pw-wishlist")||"[]")}catch{return []}}
+function toggleWishlist(id){let ids=wishlistIds();ids=ids.includes(id)?ids.filter(x=>x!==id):[...ids,id];localStorage.setItem("pw-wishlist",JSON.stringify(ids));toast(ids.includes(id)?"Tilføjet til favoritter":"Fjernet fra favoritter");return ids.includes(id)}
+function bindWishlist(){$$("[data-wishlist]").forEach(b=>{const active=wishlistIds().includes(String(b.dataset.wishlist));b.classList.toggle("is-favorite",active);b.setAttribute("aria-pressed",String(active));b.setAttribute("aria-label",active?"Fjern fra favoritter":"Gem som favorit");b.onclick=()=>{toggleWishlist(b.dataset.wishlist);const now=wishlistIds().includes(String(b.dataset.wishlist));b.classList.toggle("is-favorite",now);b.setAttribute("aria-pressed",String(now));b.setAttribute("aria-label",now?"Fjern fra favoritter":"Gem som favorit");if(document.body.dataset.page==="marketplace"&&$("#show-favorites-only")?.checked)$("#show-favorites-only").dispatchEvent(new Event("change"));};})}
+function initNav(){
+ const toggle=$("[data-menu-toggle]"),nav=$("[data-nav]");toggle?.addEventListener("click",()=>nav.classList.toggle("open"));
+ const page=document.body.dataset.page;$$("[data-navlink]").forEach(a=>{if(a.dataset.navlink===page)a.classList.add("active")});
+ const year=$("[data-year]");if(year)year.textContent=new Date().getFullYear();
+}
+async function initHome(){const p=await getProducts();await renderProducts("#home-products",p.slice(0,3))}
+async function initMarketplace(){
+ const all=await getProducts(true);
+ const brandEl=$("#filter-exhaust-brand"),scooterEl=$("#filter-scooter"),typeEl=$("#filter-type"),conditionEl=$("#filter-condition");
+ const minEl=$("#price-min"),maxEl=$("#price-max"),fillEl=$("#price-range-fill"),favoritesOnlyEl=$("#show-favorites-only");
+ const minLabel=$("#price-min-label"),maxLabel=$("#price-max-label");
+ const normalize=v=>(v||"").trim().toLocaleLowerCase("da");
+ const formatPrice=v=>new Intl.NumberFormat("da-DK").format(Number(v||0))+" kr.";
+ function apply(){
+  let min=Number(minEl.value),max=Number(maxEl.value);
+  if(min>max){if(document.activeElement===minEl){max=min;maxEl.value=String(max)}else{min=max;minEl.value=String(min)}}
+  minLabel.textContent=formatPrice(min);maxLabel.textContent=formatPrice(max);
+  const minPct=(min/10000)*100,maxPct=(max/10000)*100;
+  fillEl.style.left=minPct+"%";fillEl.style.width=(maxPct-minPct)+"%";
+  const brand=normalize(brandEl.value),scooter=normalize(scooterEl.value),type=typeEl.value,condition=conditionEl.value,wished=wishlistIds();
+  let out=all.filter(p=>{
+   const fit=(p.fitments||[]).map(normalize);
+   const price=Number(p.price||0);
+   return (!brand||normalize(p.brand).includes(brand))
+    &&(!scooter||fit.some(x=>x.includes(scooter)))
+    &&(!type||p.engine_type===type)
+    &&(!condition||normalize(p.condition)===condition)
+    &&(!favoritesOnlyEl?.checked||wished.includes(String(p.id)))
+    &&price>=min&&price<=max;
+  });
+  $("#market-count").textContent=`${out.length} ${out.length===1?"annonce fundet":"annoncer fundet"}`;
+  renderProducts("#market-products",out);
+ }
+ [brandEl,scooterEl].forEach(el=>el.addEventListener("input",apply));
+ [typeEl,conditionEl,minEl,maxEl,favoritesOnlyEl].filter(Boolean).forEach(el=>{el.addEventListener("input",apply);el.addEventListener("change",apply)});
+ [minEl,maxEl].forEach(el=>el.addEventListener("pointerdown",()=>{minEl.style.zIndex=el===minEl?3:2;maxEl.style.zIndex=el===maxEl?3:2}));
+ $("#clear-filters").addEventListener("click",()=>{brandEl.value="";scooterEl.value="";typeEl.value="";conditionEl.value="";if(favoritesOnlyEl)favoritesOnlyEl.checked=false;minEl.value="0";maxEl.value="10000";apply()});
+ apply();
+}
+async function initProduct(){const id=new URLSearchParams(location.search).get("id");const root=$("#product-detail");if(!id){root.innerHTML='<div class="empty">Intet produkt valgt. <a class="inline-link" href="marketplace.html">Se markedet</a>.</div>';return}
+ let p;if(db){const {data}=await db.from("products").select("*").eq("id",id).maybeSingle();p=data}else p=DEMO_PRODUCTS.find(x=>x.id===id);
+ if(!p){root.innerHTML='<div class="empty">Produktet blev ikke fundet. Det kan være fjernet eller solgt.</div>';return}
+ const productImages=[...new Set([...(Array.isArray(p.image_urls)?p.image_urls:[]),p.image_url].filter(Boolean))];
+ root.innerHTML=`<div class="product-layout"><div class="product-gallery">${productImages.length?productImages.map((url,i)=>`<button class="product-gallery-item" type="button" data-gallery-image="${i}" aria-label="Vis billede ${i+1}"><img src="${escapeHTML(url)}" alt="${escapeHTML(p.title)} – billede ${i+1}" loading="lazy"></button>`).join(""):`<div class="product-large"><div class="image-empty">INTET BILLEDE ENDNU</div></div>`}</div><div class="product-info"><span class="eyebrow">PIPEWORKS-annonce</span><h2>${escapeHTML(p.title)}</h2><p class="muted">${escapeHTML(p.brand||"")} ${escapeHTML(p.model||"")}</p><div class="price">${money(p.price)}</div><p>${escapeHTML(p.description||"Ingen beskrivelse tilføjet.")}</p><p><b>Stand:</b> ${escapeHTML(({used:"Brugt",cleaned:"Rengjort",restored:"Renoveret",repaired:"Repareret",broken:"Defekt",good:"God stand",worn:"Slidt",new:"Ny"})[(p.condition||"").toLowerCase()]||p.condition||"Ikke angivet")}<br><b>Motor:</b> ${escapeHTML(({"2-stroke":"2-takt","4-stroke":"4-takt",other:"Andet"})[p.engine_type]||p.engine_type||"Ikke angivet")}<br><b>Status:</b> ${escapeHTML(({available:"Tilgængelig",reserved:"Reserveret",sold:"Solgt",draft:"Kladde"})[p.status]||p.status||"Tilgængelig")}</p><h3>Passer til følgende scootere</h3><div class="fitment-list">${(p.fitments||[]).map(x=>`<span>${escapeHTML(x)}</span>`).join("")||"Kontakt os for at få bekræftet kompatibiliteten."}</div><div class="hero-actions">${p.dba_url?`<a class="btn" href="${escapeHTML(p.dba_url)}" target="_blank" rel="noopener">Se annoncen på DBA ↗</a>`:`<a class="btn" href="index.html#contact">Spørg om denne del</a>`}<button class="secondary favorite-button ${wishlistIds().includes(String(p.id))?"is-favorite":""}" data-wishlist="${escapeHTML(p.id)}" aria-pressed="${wishlistIds().includes(String(p.id))}" aria-label="${wishlistIds().includes(String(p.id))?"Fjern fra favoritter":"Gem som favorit"}"><svg class="inline-icon heart-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.8c0 5.2-8.8 11-8.8 11s-8.8-5.8-8.8-11A4.8 4.8 0 0 1 12 6.4a4.8 4.8 0 0 1 8.8 2.4Z"/></svg> Gem som favorit</button></div><p class="hint">Kontrollér kompatibilitet og gældende regler, før du køber. DBAs annonce og sælgers vilkår gælder.</p></div></div>`;
+ $$('[data-gallery-image]').forEach((button)=>button.addEventListener('click',()=>{const url=productImages[Number(button.dataset.galleryImage)];if(url)window.open(url,'_blank','noopener')}));
+ bindWishlist()
+}
+async function initWishlist(){const ids=wishlistIds();const all=await getProducts(true);const chosen=all.filter(p=>ids.includes(p.id));await renderProducts("#wishlist-products",chosen)}
+async function uploadFiles(files,bucket,pathPrefix){if(!db)throw new Error("Tilslut Supabase først.");const urls=[];for(const file of [...files]){if(!file.type.startsWith("image/"))throw new Error("Kun billedfiler er tilladt.");if(file.size>5*1024*1024)throw new Error("Hvert billede må højst fylde 5 MB.");const ext=(file.name.split(".").pop()||"jpg").replace(/[^a-z0-9]/gi,"");const path=`${pathPrefix}/${crypto.randomUUID()}.${ext}`;const {error}=await db.storage.from(bucket).upload(path,file,{upsert:false,contentType:file.type});if(error)throw error;urls.push({path,bucket})}return urls}
+function filePreview(input){input?.addEventListener("change",()=>{const box=$("[data-image-preview]");if(!box)return;box.innerHTML="";[...input.files].slice(0,5).forEach(f=>{const img=document.createElement("img");img.src=URL.createObjectURL(f);box.append(img)})})}
+async function initRequest(){const form=$("#request-form");form?.addEventListener("submit",async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(form));if(!db){setStatus(form,"Supabase er ikke konfigureret endnu. Udfyld config.js og kør SQL-opsætningen.",true);return}try{const {error}=await db.from("customer_requests").insert({name:d.name,contact:d.contact,exhaust_brand:d.exhaust_brand||null,exhaust_model:d.exhaust_model||null});if(error)throw error;form.reset();setStatus(form,"Din efterlysning er sendt. PIPEWORKS kontakter dig.");}catch(err){setStatus(form,err.message||"Efterlysningen kunne ikke sendes.",true)}})}
+async function initSell(){
+ const form=$("#sell-form"),input=$('input[name="photos"]',form);filePreview(input);
+ form?.addEventListener("submit",async e=>{
+  e.preventDefault();const d=Object.fromEntries(new FormData(form));const file=input.files[0];
+  if(!db){setStatus(form,"Supabase er ikke konfigureret endnu. Kontrollér config.js.",true);return}
+  if(!file){setStatus(form,"Vælg et billede af udstødningen.",true);return}
+  try{
+   const id=crypto.randomUUID();const photos=await uploadFiles([file],STORAGE_BUCKET,`seller-offers/${id}`);
+   const {error}=await db.from("seller_offers").insert({id,seller_name:d.seller_name,contact:d.contact,exhaust_brand:d.exhaust_brand,exhaust_model:d.exhaust_model||null,requested_work:d.requested_work||null,contact_consent:d.contact_consent==="true",photo_paths:photos.map(x=>x.path)});
+   if(error)throw error;form.reset();$("[data-image-preview]").innerHTML="";setStatus(form,"Dit tilbud er sendt. PIPEWORKS gennemgår det og kontakter dig.");
+  }catch(err){setStatus(form,err.message||"Tilbuddet kunne ikke sendes.",true)}
+ });
+}
+async function initContact(){const form=$("#contact-form");form?.addEventListener("submit",async e=>{e.preventDefault();if(!db){setStatus(form,"Supabase er ikke konfigureret endnu.",true);return}const d=Object.fromEntries(new FormData(form));try{const {error}=await db.from("contact_messages").insert({name:d.name,contact:d.contact,message:d.message});if(error)throw error;form.reset();setStatus(form,"Beskeden er sendt. Tak fordi du kontaktede PIPEWORKS.");}catch(err){setStatus(form,err.message,true)}})}
+async function initPortfolio(){const el=$("#portfolio-grid");if(!el)return;if(!db){el.innerHTML='<div class="empty">Galleriindhold vises, når Supabase er tilsluttet.</div>';return}const {data,error}=await db.from("portfolio_projects").select("*").eq("published",true).order("created_at",{ascending:false});if(error||!data?.length){el.innerHTML='<div class="empty">Der er endnu ikke offentliggjort galleriindhold. Kig forbi igen senere.</div>';return}el.innerHTML=data.map(p=>`<article class="card"><div class="product-image">${p.image_url?`<img src="${escapeHTML(p.image_url)}" alt="${escapeHTML(p.title)}">`:`<div class="image-empty">INTET BILLEDE ENDNU</div>`}</div><div class="card-body"><h3>${escapeHTML(p.title)}</h3><p>${escapeHTML(p.description||"")}</p><span class="pill">${escapeHTML(p.work_type||"Værkstedsprojekt")}</span></div></article>`).join("")}
+async function isAdmin(){if(!db)return false;const {data:{user}}=await db.auth.getUser();if(!user)return false;const {data,error}=await db.from("admin_users").select("user_id").eq("user_id",user.id).maybeSingle();return !!data&&!error}
+async function initLogin(){const form=$("#login-form");form?.addEventListener("submit",async e=>{e.preventDefault();if(!db){setStatus(form,"Konfigurér Supabase først.",true);return}const d=Object.fromEntries(new FormData(form));const {error}=await db.auth.signInWithPassword({email:d.email,password:d.password});if(error){setStatus(form,error.message,true);return}if(!(await isAdmin())){await db.auth.signOut();setStatus(form,"Denne konto har ikke administratoradgang til PIPEWORKS.",true);return}location.href="admin.html"});if(db&&await isAdmin())location.href="admin.html"}
+function adminTab(name){$$("[id^='admin-panel-']").forEach(el=>el.classList.add("hidden"));$("#admin-panel-"+name)?.classList.remove("hidden");$$("[data-admin-tab]").forEach(a=>a.classList.toggle("active",a.dataset.adminTab===name))}
+async function adminRefresh(){
+ const [products,requests,offers]=await Promise.all([
+ db.from("products").select("*").order("created_at",{ascending:false}),
+ db.from("customer_requests").select("*").order("created_at",{ascending:false}),
+ db.from("seller_offers").select("*").order("created_at",{ascending:false})
+ ]);
+ const ps=products.data||[],rs=requests.data||[],os=offers.data||[];
+ const statusDa={available:"Tilgængelig",reserved:"Reserveret",sold:"Solgt",draft:"Kladde",new:"Ny",contacted:"Kontaktet",searching:"Søger",found:"Fundet",completed:"Afsluttet",closed:"Lukket",accepted:"Accepteret",rejected:"Afvist"};
+ $("#stat-products").textContent=ps.length;$("#stat-available").textContent=ps.filter(p=>p.status==="available").length;$("#stat-requests").textContent=rs.filter(r=>!["completed","closed"].includes(r.status)).length;$("#stat-offers").textContent=os.filter(o=>o.status==="new").length;
+ $("#admin-products").innerHTML=ps.map(p=>`<tr><td><b>${escapeHTML(p.title)}</b><br><span class="hint">${escapeHTML(p.brand||"")}</span></td><td>${money(p.price)}</td><td><span class="pill">${escapeHTML(statusDa[p.status]||p.status)}</span></td><td><button class="small secondary" data-status-product="${p.id}" data-next="${p.status==="sold"?"available":"sold"}">${p.status==="sold"?"Markér som tilgængelig":"Markér som solgt"}</button> <button class="small secondary" data-delete-product="${p.id}">Slet</button></td></tr>`).join("")||'<tr><td colspan="4">Ingen produkter endnu.</td></tr>';
+ $("#admin-requests").innerHTML=rs.map(r=>`<div class="request-card"><div class="admin-top"><b>${escapeHTML(r.exhaust_brand||"Efterlysning af udstødning")} ${escapeHTML(r.exhaust_model||"")}</b><select data-request-status="${r.id}">${["new","contacted","searching","found","completed","closed"].map(s=>`<option value="${s}" ${r.status===s?"selected":""}>${statusDa[s]}</option>`).join("")}</select></div><p>${escapeHTML(r.name)} · ${escapeHTML(r.contact||"")}</p><textarea data-request-note="${r.id}" placeholder="Private administratornoter…">${escapeHTML(r.admin_notes||"")}</textarea><button class="small secondary" data-save-note="${r.id}">Gem note</button> <a class="btn small" href="${String(r.contact||"").includes("@")?"mailto:":"tel:"}${encodeURIComponent(r.contact||"")}">Kontakt kunden</a></div>`).join("")||'<div class="empty">Ingen efterlysninger endnu.</div>';
+ $("#admin-offers").innerHTML=os.map(o=>`<div class="request-card"><div class="admin-top"><b>${escapeHTML(o.exhaust_brand)} ${escapeHTML(o.exhaust_model||"")}</b><select data-offer-status="${o.id}">${["new","contacted","accepted","rejected","completed"].map(s=>`<option value="${s}" ${o.status===s?"selected":""}>${statusDa[s]}</option>`).join("")}</select></div><p>${escapeHTML(o.seller_name)} · ${escapeHTML(o.contact||o.phone||o.email||"")}</p><p>${escapeHTML(o.requested_work||"Ingen særlige ønsker angivet.")}</p><p class="hint">Kontakt accepteret: ${o.contact_consent?"Ja":"Nej / ikke registreret"}</p><div class="image-preview">${(o.photo_paths||[]).map(path=>`<button class="small secondary" data-offer-photo="${escapeHTML(path)}">Se billede</button>`).join("")}</div><textarea data-offer-note="${o.id}" placeholder="Private administratornoter…">${escapeHTML(o.admin_notes||"")}</textarea><button class="small secondary" data-save-offer-note="${o.id}">Gem note</button> <a class="btn small" href="${String(o.contact||o.phone||"").includes("@")?"mailto:":"tel:"}${encodeURIComponent(o.contact||o.phone||"")}">Kontakt sælger</a></div>`).join("")||'<div class="empty">Ingen købstilbud endnu.</div>';
+ $("#admin-sales").innerHTML=ps.filter(p=>p.status==="sold").map(p=>`<tr><td><b>${escapeHTML(p.title)}</b></td><td>${money(p.price)}</td><td>${escapeHTML(p.brand||"")} ${escapeHTML(p.model||"")}</td><td><span class="pill">Solgt</span></td></tr>`).join("")||'<tr><td colspan="4">Ingen produkter er solgt endnu. Markér et produkt som solgt under Produkter.</td></tr>';
+ $("#admin-portfolio-list").innerHTML="Galleriindhold administreres via databasen i denne version.";
+ $("#connection-state").textContent="Forbundet til Supabase. Administratorsessionen er aktiv.";
+ bindAdminActions();
+}
+function bindAdminActions(){
+ $$("[data-status-product]").forEach(b=>b.onclick=async()=>{const {error}=await db.from("products").update({status:b.dataset.next}).eq("id",b.dataset.statusProduct);if(error)toast(error.message);else{toast("Produktets status er opdateret");adminRefresh()}});
+ $$("[data-delete-product]").forEach(b=>b.onclick=async()=>{if(!confirm("Vil du slette dette produkt?"))return;const {error}=await db.from("products").delete().eq("id",b.dataset.deleteProduct);if(error)toast(error.message);else{toast("Produktet er slettet");adminRefresh()}});
+ $$("[data-request-status]").forEach(s=>s.onchange=async()=>{const {error}=await db.from("customer_requests").update({status:s.value}).eq("id",s.dataset.requestStatus);toast(error?error.message:"Efterlysningens status er opdateret")});
+ $$("[data-save-note]").forEach(b=>b.onclick=async()=>{const id=b.dataset.saveNote,n=$(`[data-request-note="${id}"]`).value;const {error}=await db.from("customer_requests").update({admin_notes:n}).eq("id",id);toast(error?error.message:"Noten er gemt")});
+ $$("[data-offer-status]").forEach(s=>s.onchange=async()=>{const {error}=await db.from("seller_offers").update({status:s.value}).eq("id",s.dataset.offerStatus);toast(error?error.message:"Tilbuddets status er opdateret")});
+ $$("[data-save-offer-note]").forEach(b=>b.onclick=async()=>{const id=b.dataset.saveOfferNote,n=$(`[data-offer-note="${id}"]`).value;const {error}=await db.from("seller_offers").update({admin_notes:n}).eq("id",id);toast(error?error.message:"Noten er gemt")});
+ $$("[data-offer-photo]").forEach(b=>b.onclick=async()=>{const {data,error}=await db.storage.from(STORAGE_BUCKET).createSignedUrl(b.dataset.offerPhoto,300);if(error)toast(error.message);else window.open(data.signedUrl,"_blank","noopener")});
+}
+async function initAdmin(){
+ const locked=$("#admin-locked"),content=$("#admin-content");
+ if(!db){locked.classList.remove("hidden");locked.innerHTML='<div class="admin-login-card"><h2>Supabase er ikke <span class="accent">tilsluttet.</span></h2><p class="muted">Udfyld Supabase-oplysningerne i config.js, og kør supabase-setup.sql i Supabase SQL Editor.</p></div>';return}
+ if(!(await isAdmin())){locked.classList.remove("hidden");const loginForm=$("#admin-login-form");loginForm?.addEventListener("submit",async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(loginForm));const {error}=await db.auth.signInWithPassword({email:d.email,password:d.password});if(error){setStatus(loginForm,error.message,true);return}if(!(await isAdmin())){await db.auth.signOut();setStatus(loginForm,"Denne konto har ikke administratoradgang til PIPEWORKS.",true);return}location.reload()});return}
+ content.classList.remove("hidden");await adminRefresh();
+ $$ ("[data-admin-tab]").forEach(a=>a.addEventListener("click",()=>adminTab(a.dataset.adminTab)));
+ $$("[data-jump]").forEach(b=>b.onclick=()=>adminTab(b.dataset.jump));
+ $("#refresh-admin").onclick=adminRefresh;
+ $("#logout-button").onclick=async e=>{e.preventDefault();await db.auth.signOut();location.reload()};
+ $("#show-product-form").onclick=()=>$("#admin-product-form").classList.remove("hidden");
+ $("#cancel-product-form").onclick=()=>$("#admin-product-form").classList.add("hidden");
+ $("#admin-product-form").onsubmit=async e=>{e.preventDefault();const form=e.currentTarget,d=Object.fromEntries(new FormData(form));try{const selectedImages=[...form.elements.images.files];if(selectedImages.length>12)throw new Error("Du kan højst vælge 12 billeder pr. produkt.");const image_urls=[];for(const file of selectedImages){if(!file.type.startsWith("image/"))throw new Error("Kun billedfiler er tilladt.");if(file.size>5*1024*1024)throw new Error("Hvert billede må højst fylde 5 MB.");const safeName=file.name.replace(/[^a-z0-9.-]/gi,"");const path=`products/${crypto.randomUUID()}-${safeName}`;const {error:uploadError}=await db.storage.from(PRODUCT_BUCKET).upload(path,file,{contentType:file.type});if(uploadError)throw uploadError;image_urls.push(db.storage.from(PRODUCT_BUCKET).getPublicUrl(path).data.publicUrl)}const image_url=image_urls[0]||null;
+ const payload={title:d.title,price:Number(d.price),brand:d.brand,model:d.model,engine_type:d.engine_type,condition:d.condition,status:d.status,dba_url:d.dba_url||null,location:d.location||"Kokkedal",description:d.description,image_url,image_urls};
+ const {data,error}=await db.from("products").insert(payload).select().single();if(error)throw error;
+ const fitments=d.fitments.split(",").map(x=>x.trim()).filter(Boolean);if(fitments.length){const {error:fitErr}=await db.from("product_fitments").insert(fitments.map(f=>({product_id:data.id,fitment_label:f})));if(fitErr)throw fitErr}
+ form.reset();form.classList.add("hidden");toast("Produkt tilføjet");await adminRefresh();
+ }catch(err){$("[data-admin-status]",form).textContent=err.message;}}
+}
+function boot(){
+ initNav();if("serviceWorker" in navigator && location.protocol!=="file:"){navigator.serviceWorker.register("service-worker.js").catch(err=>console.warn("Service worker kunne ikke registreres",err));}const page=document.body.dataset.page;
+ if(page==="index"){initHome();initContact();}if(page==="request")initRequest();if(page==="sell")initSell();if(page==="marketplace")initMarketplace();if(page==="product")initProduct();if(page==="wishlist")initWishlist();if(page==="portfolio")initPortfolio();if(page==="admin")initAdmin();
+ 
+}
+document.addEventListener("DOMContentLoaded",boot);
