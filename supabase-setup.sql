@@ -201,3 +201,30 @@ for delete to authenticated using (
 -- After creating your admin Auth user, replace the email below and run:
 -- insert into public.admin_users (user_id)
 -- select id from auth.users where email = 'YOUR_ADMIN_EMAIL';
+
+ 
+-- Frisk op service requests: separate from offers to buy/sell exhausts.
+create table if not exists public.service_requests (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  contact text not null,
+  exhaust_brand text not null,
+  exhaust_model text not null,
+  photo_path text not null,
+  description text not null,
+  status text not null default 'new'
+    check (status in ('new','accepted','declined','contacted','completed')),
+  admin_notes text,
+  created_at timestamptz not null default now()
+);
+alter table public.service_requests enable row level security;
+grant insert on public.service_requests to anon, authenticated;
+grant select, update, delete on public.service_requests to authenticated;
+drop policy if exists "Anyone can submit service requests" on public.service_requests;
+create policy "Anyone can submit service requests" on public.service_requests
+for insert to anon, authenticated with check (true);
+drop policy if exists "Admins manage service requests" on public.service_requests;
+create policy "Admins manage service requests" on public.service_requests
+for all to authenticated
+using (exists (select 1 from public.admin_users a where a.user_id = (select auth.uid())))
+with check (exists (select 1 from public.admin_users a where a.user_id = (select auth.uid())));
