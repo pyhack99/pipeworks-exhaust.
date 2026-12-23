@@ -4,7 +4,7 @@
 - `index.html` – forside, information om PIPEWORKS og kontakt.
 - `marketplace.html` – marked med tekstfelter til udstødningsmærke og scootermodel, dropdowns til motortype og udstødningens stand samt prisinterval-slider.
 - `product.html` – detaljer om en annonce.
-- `portfolio.html` – galleri med renoveringer og projekter.
+- `portfolio.html` – galleri med tidligere arbejde.\n- `frisk-op.html` – service til rengøring og opfriskning af udstødninger.\n- `portfolio.html` – galleri med renoveringer og projekter.
 - `request.html` – kort formular til at efterlyse en udstødning med navn, kontaktoplysning og udstødningsmærke/model.
 - `sell.html` – formular til at tilbyde en brugt udstødning til PIPEWORKS.
 - `admin.html` – loginbeskyttet administrationspanel med menupunkter øverst.
