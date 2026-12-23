@@ -85,6 +85,25 @@ async function initProduct(){const id=new URLSearchParams(location.search).get("
 async function initWishlist(){const ids=wishlistIds();const all=await getProducts(true);const chosen=all.filter(p=>ids.includes(p.id));await renderProducts("#wishlist-products",chosen)}
 async function uploadFiles(files,bucket,pathPrefix){if(!db)throw new Error("Tilslut Supabase først.");const urls=[];for(const file of [...files]){if(!file.type.startsWith("image/"))throw new Error("Kun billedfiler er tilladt.");if(file.size>5*1024*1024)throw new Error("Hvert billede må højst fylde 5 MB.");const ext=(file.name.split(".").pop()||"jpg").replace(/[^a-z0-9]/gi,"");const path=`${pathPrefix}/${crypto.randomUUID()}.${ext}`;const {error}=await db.storage.from(bucket).upload(path,file,{upsert:false,contentType:file.type});if(error)throw error;urls.push({path,bucket})}return urls}
 function filePreview(input){input?.addEventListener("change",()=>{const box=$("[data-image-preview]");if(!box)return;box.innerHTML="";[...input.files].slice(0,5).forEach(f=>{const img=document.createElement("img");img.src=URL.createObjectURL(f);box.append(img)})})}
+
+async function initFreshen(){
+ const form=$("#freshen-request-form"),input=$("#freshen-photo");
+ filePreview(input);
+ form?.addEventListener("submit",async e=>{
+  e.preventDefault();
+  const d=Object.fromEntries(new FormData(form)),file=input.files[0];
+  if(!db){setStatus(form,"Supabase er ikke konfigureret endnu. Kontrollér config.js.",true);return}
+  if(!file){setStatus(form,"Vælg et billede af udstødningen.",true);return}
+  try{
+   const id=crypto.randomUUID();
+   const photos=await uploadFiles([file],STORAGE_BUCKET,`service-requests/${id}`);
+   const {error}=await db.from("service_requests").insert({id,name:d.name,contact:d.contact,exhaust_brand:d.exhaust_brand,exhaust_model:d.exhaust_model,photo_path:photos[0].path,description:d.description});
+   if(error)throw error;
+   form.reset();$("[data-image-preview]",form).innerHTML="";
+   setStatus(form,"Din forespørgsel er sendt. PIPEWORKS gennemgår billedet og kontakter dig.");
+  }catch(err){setStatus(form,err.message||"Forespørgslen kunne ikke sendes.",true)}
+ });
+}
 async function initRequest(){const form=$("#request-form");form?.addEventListener("submit",async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(form));if(!db){setStatus(form,"Supabase er ikke konfigureret endnu. Udfyld config.js og kør SQL-opsætningen.",true);return}try{const {error}=await db.from("customer_requests").insert({name:d.name,contact:d.contact,exhaust_brand:d.exhaust_brand||null,exhaust_model:d.exhaust_model||null});if(error)throw error;form.reset();setStatus(form,"Din efterlysning er sendt. PIPEWORKS kontakter dig.");}catch(err){setStatus(form,err.message||"Efterlysningen kunne ikke sendes.",true)}})}
 async function initSell(){
  const form=$("#sell-form"),input=$('input[name="photos"]',form);filePreview(input);
@@ -105,17 +124,25 @@ async function isAdmin(){if(!db)return false;const {data:{user}}=await db.auth.g
 async function initLogin(){const form=$("#login-form");form?.addEventListener("submit",async e=>{e.preventDefault();if(!db){setStatus(form,"Konfigurér Supabase først.",true);return}const d=Object.fromEntries(new FormData(form));const {error}=await db.auth.signInWithPassword({email:d.email,password:d.password});if(error){setStatus(form,error.message,true);return}if(!(await isAdmin())){await db.auth.signOut();setStatus(form,"Denne konto har ikke administratoradgang til PIPEWORKS.",true);return}location.href="admin.html"});if(db&&await isAdmin())location.href="admin.html"}
 function adminTab(name){$$("[id^='admin-panel-']").forEach(el=>el.classList.add("hidden"));$("#admin-panel-"+name)?.classList.remove("hidden");$$("[data-admin-tab]").forEach(a=>a.classList.toggle("active",a.dataset.adminTab===name))}
 async function adminRefresh(){
- const [products,requests,offers]=await Promise.all([
+ const [products,requests,offers,services]=await Promise.all([
  db.from("products").select("*").order("created_at",{ascending:false}),
  db.from("customer_requests").select("*").order("created_at",{ascending:false}),
- db.from("seller_offers").select("*").order("created_at",{ascending:false})
+ db.from("seller_offers").select("*").order("created_at",{ascending:false}),
+ db.from("service_requests").select("*").order("created_at",{ascending:false})
  ]);
- const ps=products.data||[],rs=requests.data||[],os=offers.data||[];
+ const ps=products.data||[],rs=requests.data||[],os=offers.data||[],ss=services.data||[];
  const statusDa={available:"Tilgængelig",reserved:"Reserveret",sold:"Solgt",draft:"Kladde",new:"Ny",contacted:"Kontaktet",searching:"Søger",found:"Fundet",completed:"Afsluttet",closed:"Lukket",accepted:"Accepteret",rejected:"Afvist"};
- $("#stat-products").textContent=ps.length;$("#stat-available").textContent=ps.filter(p=>p.status==="available").length;$("#stat-requests").textContent=rs.filter(r=>!["completed","closed"].includes(r.status)).length;$("#stat-offers").textContent=os.filter(o=>o.status==="new").length;
+ $("#stat-products").textContent=ps.length;$("#stat-available").textContent=ps.filter(p=>p.status==="available").length;$("#stat-requests").textContent=rs.filter(r=>!["completed","closed"].includes(r.status)).length+ss.filter(r=>!["completed","declined"].includes(r.status)).length;$("#stat-offers").textContent=os.filter(o=>o.status==="new").length;
  $("#admin-products").innerHTML=ps.map(p=>`<tr><td><b>${escapeHTML(p.title)}</b><br><span class="hint">${escapeHTML(p.brand||"")}</span></td><td>${money(p.price)}</td><td><span class="pill">${escapeHTML(statusDa[p.status]||p.status)}</span></td><td><button class="small secondary" data-status-product="${p.id}" data-next="${p.status==="sold"?"available":"sold"}">${p.status==="sold"?"Markér som tilgængelig":"Markér som solgt"}</button> <button class="small secondary" data-delete-product="${p.id}">Slet</button></td></tr>`).join("")||'<tr><td colspan="4">Ingen produkter endnu.</td></tr>';
  $("#admin-requests").innerHTML=rs.map(r=>`<div class="request-card"><div class="admin-top"><b>${escapeHTML(r.exhaust_brand||"Efterlysning af udstødning")} ${escapeHTML(r.exhaust_model||"")}</b><select data-request-status="${r.id}">${["new","contacted","searching","found","completed","closed"].map(s=>`<option value="${s}" ${r.status===s?"selected":""}>${statusDa[s]}</option>`).join("")}</select></div><p>${escapeHTML(r.name)} · ${escapeHTML(r.contact||"")}</p><textarea data-request-note="${r.id}" placeholder="Private administratornoter…">${escapeHTML(r.admin_notes||"")}</textarea><button class="small secondary" data-save-note="${r.id}">Gem note</button> <a class="btn small" href="${String(r.contact||"").includes("@")?"mailto:":"tel:"}${encodeURIComponent(r.contact||"")}">Kontakt kunden</a></div>`).join("")||'<div class="empty">Ingen efterlysninger endnu.</div>';
  $("#admin-offers").innerHTML=os.map(o=>`<div class="request-card"><div class="admin-top"><b>${escapeHTML(o.exhaust_brand)} ${escapeHTML(o.exhaust_model||"")}</b><select data-offer-status="${o.id}">${["new","contacted","accepted","rejected","completed"].map(s=>`<option value="${s}" ${o.status===s?"selected":""}>${statusDa[s]}</option>`).join("")}</select></div><p>${escapeHTML(o.seller_name)} · ${escapeHTML(o.contact||o.phone||o.email||"")}</p><p>${escapeHTML(o.requested_work||"Ingen særlige ønsker angivet.")}</p><p class="hint">Kontakt accepteret: ${o.contact_consent?"Ja":"Nej / ikke registreret"}</p><div class="image-preview">${(o.photo_paths||[]).map(path=>`<button class="small secondary" data-offer-photo="${escapeHTML(path)}">Se billede</button>`).join("")}</div><textarea data-offer-note="${o.id}" placeholder="Private administratornoter…">${escapeHTML(o.admin_notes||"")}</textarea><button class="small secondary" data-save-offer-note="${o.id}">Gem note</button> <a class="btn small" href="${String(o.contact||o.phone||"").includes("@")?"mailto:":"tel:"}${encodeURIComponent(o.contact||o.phone||"")}">Kontakt sælger</a></div>`).join("")||'<div class="empty">Ingen købstilbud endnu.</div>';
+
+ $("#admin-services").innerHTML=ss.map(r=>{
+  const contact=String(r.contact||"");
+  const contactLink=contact.includes("@")?'<a class="btn small" href="mailto:'+encodeURIComponent(contact)+'">Send e-mail</a>':'<a class="btn small" href="sms:'+encodeURIComponent(contact)+'">Send SMS</a> <a class="btn small secondary" href="tel:'+encodeURIComponent(contact)+'">Ring</a>';
+  const labels={new:"Ny",accepted:"Accepteret",declined:"Afvist",contacted:"Kontaktet",completed:"Afsluttet"};
+  return '<div class="request-card"><div class="admin-top"><b>'+escapeHTML(r.exhaust_brand)+' '+escapeHTML(r.exhaust_model)+'</b><select data-service-status="'+r.id+'">'+["new","accepted","declined","contacted","completed"].map(st=>'<option value="'+st+'" '+(r.status===st?'selected':'')+'>'+labels[st]+'</option>').join("")+'</select></div><p><b>'+escapeHTML(r.name)+'</b> · '+escapeHTML(contact)+'</p><p>'+escapeHTML(r.description)+'</p><div class="image-preview"><button class="small secondary" data-service-photo="'+escapeHTML(r.photo_path)+'">Se billede</button></div><textarea data-service-note="'+r.id+'" placeholder="Private administratornoter…">'+escapeHTML(r.admin_notes||"")+'</textarea><button class="small secondary" data-save-service-note="'+r.id+'">Gem note</button> '+contactLink+'</div>';
+ }).join("")||'<div class="empty">Ingen Frisk op-forespørgsler endnu.</div>';
  $("#admin-sales").innerHTML=ps.filter(p=>p.status==="sold").map(p=>`<tr><td><b>${escapeHTML(p.title)}</b></td><td>${money(p.price)}</td><td>${escapeHTML(p.brand||"")} ${escapeHTML(p.model||"")}</td><td><span class="pill">Solgt</span></td></tr>`).join("")||'<tr><td colspan="4">Ingen produkter er solgt endnu. Markér et produkt som solgt under Produkter.</td></tr>';
  $("#admin-portfolio-list").innerHTML="Galleriindhold administreres via databasen i denne version.";
  $("#connection-state").textContent="Forbundet til Supabase. Administratorsessionen er aktiv.";
@@ -129,6 +156,10 @@ function bindAdminActions(){
  $$("[data-offer-status]").forEach(s=>s.onchange=async()=>{const {error}=await db.from("seller_offers").update({status:s.value}).eq("id",s.dataset.offerStatus);toast(error?error.message:"Tilbuddets status er opdateret")});
  $$("[data-save-offer-note]").forEach(b=>b.onclick=async()=>{const id=b.dataset.saveOfferNote,n=$(`[data-offer-note="${id}"]`).value;const {error}=await db.from("seller_offers").update({admin_notes:n}).eq("id",id);toast(error?error.message:"Noten er gemt")});
  $$("[data-offer-photo]").forEach(b=>b.onclick=async()=>{const {data,error}=await db.storage.from(STORAGE_BUCKET).createSignedUrl(b.dataset.offerPhoto,300);if(error)toast(error.message);else window.open(data.signedUrl,"_blank","noopener")});
+
+ $("#[data-service-status]").forEach(el=>el.onchange=async()=>{const {error}=await db.from("service_requests").update({status:el.value}).eq("id",el.dataset.serviceStatus);toast(error?error.message:"Frisk op-forespørgslens status er opdateret")});
+ $("#[data-save-service-note]").forEach(b=>b.onclick=async()=>{const id=b.dataset.saveServiceNote,n=$('[data-service-note="'+id+'"]').value;const {error}=await db.from("service_requests").update({admin_notes:n}).eq("id",id);toast(error?error.message:"Noten er gemt")});
+ $("#[data-service-photo]").forEach(b=>b.onclick=async()=>{const {data,error}=await db.storage.from(STORAGE_BUCKET).createSignedUrl(b.dataset.servicePhoto,300);if(error)toast(error.message);else window.open(data.signedUrl,"_blank","noopener")});
 }
 async function initAdmin(){
  const locked=$("#admin-locked"),content=$("#admin-content");
@@ -150,7 +181,7 @@ async function initAdmin(){
 }
 function boot(){
  initNav();if("serviceWorker" in navigator && location.protocol!=="file:"){navigator.serviceWorker.register("service-worker.js").catch(err=>console.warn("Service worker kunne ikke registreres",err));}const page=document.body.dataset.page;
- if(page==="index"){initHome();initContact();}if(page==="request")initRequest();if(page==="sell")initSell();if(page==="marketplace")initMarketplace();if(page==="product")initProduct();if(page==="wishlist")initWishlist();if(page==="portfolio")initPortfolio();if(page==="admin")initAdmin();
+ if(page==="index"){initHome();initContact();}if(page==="request")initRequest();if(page==="sell")initSell();if(page==="freshen")initFreshen();if(page==="marketplace")initMarketplace();if(page==="product")initProduct();if(page==="wishlist")initWishlist();if(page==="portfolio")initPortfolio();if(page==="admin")initAdmin();
  
 }
 document.addEventListener("DOMContentLoaded",boot);
