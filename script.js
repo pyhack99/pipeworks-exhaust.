@@ -157,9 +157,9 @@ function bindAdminActions(){
  $$("[data-save-offer-note]").forEach(b=>b.onclick=async()=>{const id=b.dataset.saveOfferNote,n=$(`[data-offer-note="${id}"]`).value;const {error}=await db.from("seller_offers").update({admin_notes:n}).eq("id",id);toast(error?error.message:"Noten er gemt")});
  $$("[data-offer-photo]").forEach(b=>b.onclick=async()=>{const {data,error}=await db.storage.from(STORAGE_BUCKET).createSignedUrl(b.dataset.offerPhoto,300);if(error)toast(error.message);else window.open(data.signedUrl,"_blank","noopener")});
 
- $("[data-service-status]").forEach(el=>el.onchange=async()=>{const {error}=await db.from("service_requests").update({status:el.value}).eq("id",el.dataset.serviceStatus);toast(error?error.message:"Frisk op-forespørgslens status er opdateret")});
- $("[data-save-service-note]").forEach(b=>b.onclick=async()=>{const id=b.dataset.saveServiceNote,n=$('[data-service-note="'+id+'"]').value;const {error}=await db.from("service_requests").update({admin_notes:n}).eq("id",id);toast(error?error.message:"Noten er gemt")});
- $("[data-service-photo]").forEach(b=>b.onclick=async()=>{const {data,error}=await db.storage.from(STORAGE_BUCKET).createSignedUrl(b.dataset.servicePhoto,300);if(error)toast(error.message);else window.open(data.signedUrl,"_blank","noopener")});
+ $$("[data-service-status]").forEach(el=>el.onchange=async()=>{const {error}=await db.from("service_requests").update({status:el.value}).eq("id",el.dataset.serviceStatus);toast(error?error.message:"Frisk op-forespørgslens status er opdateret")});
+ $$("[data-save-service-note]").forEach(b=>b.onclick=async()=>{const id=b.dataset.saveServiceNote,n=$('[data-service-note="'+id+'"]').value;const {error}=await db.from("service_requests").update({admin_notes:n}).eq("id",id);toast(error?error.message:"Noten er gemt")});
+ $$("[data-service-photo]").forEach(b=>b.onclick=async()=>{const {data,error}=await db.storage.from(STORAGE_BUCKET).createSignedUrl(b.dataset.servicePhoto,300);if(error)toast(error.message);else window.open(data.signedUrl,"_blank","noopener")});
 }
 async function initAdmin(){
  const locked=$("#admin-locked"),content=$("#admin-content");
