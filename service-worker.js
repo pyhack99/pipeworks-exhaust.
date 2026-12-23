@@ -1,7 +1,7 @@
-const CACHE_NAME = "pipeworks-static-v3";
+const CACHE_NAME = "pipeworks-static-v4";
 const APP_FILES = [
   "./", "./index.html", "./marketplace.html", "./product.html",
-  "./portfolio.html", "./request.html", "./sell.html", "./admin.html",
+  "./portfolio.html", "./frisk-op.html", "./request.html", "./sell.html", "./admin.html",
   "./style.css", "./script.js", "./config.js", "./manifest.webmanifest",
   "./icons/icon.svg", "./icons/icon-192.png", "./icons/icon-512.png"
 ];
