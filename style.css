@@ -157,3 +157,18 @@ body{background:var(--bg);color:var(--text)}
 .favorite-button.is-favorite .heart-icon path{fill:#e11d48;stroke:#e11d48}
 .favorites-filter{display:flex;width:max-content;max-width:100%;margin:16px 0 8px;padding:10px 14px;border:1px solid #d6deea;border-radius:12px;background:#f8faff;color:#34445a;font-weight:700;cursor:pointer}
 .favorites-filter input{width:18px;height:18px;accent-color:#2563eb}
+
+/* Consistent PIPEWORKS footer social icons. */
+.footer-grid{grid-template-columns:2fr 1fr 1fr 1fr}
+.footer-social .social-links{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.footer-social .social-links a{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;min-width:38px;margin:0;padding:0;border:1px solid #d5deeb;border-radius:10px;background:#fff;color:#111;line-height:1}
+.footer-social .social-links svg{display:block;width:20px;height:20px;max-width:20px;max-height:20px;overflow:visible}
+.footer-social .social-links svg path{fill:#111;stroke:none}
+.footer-social .social-links svg rect,.footer-social .social-links svg circle{fill:none;stroke:#111;stroke-width:1.8}
+.footer-social .social-links .dba-social{width:54px;min-width:54px}
+.footer-social .social-links .dba-social svg{width:42px;height:22px;max-width:42px;max-height:22px}
+.footer-social .social-links .dba-social svg rect{fill:none;stroke:none}
+.footer-social .social-links .dba-social svg text{fill:#111;font-weight:800;font-size:20px}
+.footer-social .social-note{font-size:.76rem;color:#718096}
+@media(max-width:900px){.footer-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.footer-grid{grid-template-columns:1fr}.footer-grid>div:first-child{grid-column:auto}}
