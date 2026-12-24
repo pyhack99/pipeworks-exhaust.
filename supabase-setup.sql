@@ -261,3 +261,29 @@ create policy "Admins manage finance transactions" on public.finance_transaction
 for all to authenticated
 using (exists (select 1 from public.admin_users a where a.user_id = (select auth.uid())))
 with check (exists (select 1 from public.admin_users a where a.user_id = (select auth.uid())));
+
+
+-- Finance loan tracking and repayment workflow (added December 2026).
+alter table public.finance_transactions
+ add column if not exists is_loan boolean not null default false,
+ add column if not exists loan_repaid_at date,
+ add column if not exists loan_repayment_id uuid references public.finance_transactions(id) on delete set null,
+ add column if not exists loan_parent_id uuid references public.finance_transactions(id) on delete set null;
+alter table public.finance_transactions drop constraint if exists finance_category_matches_entry_type;
+alter table public.finance_transactions add constraint finance_category_matches_entry_type
+ check ((entry_type = 'income' and category in ('sales','services','refund','other')) or
+ (entry_type = 'expense' and category in ('exhausts','purchases','shipping','materials','packaging','tools','cleaning','advertising','website','fees','other','loan_repayment')));
+create or replace function public.repay_finance_loan(p_loan_id uuid, p_paid_date date)
+returns uuid language plpgsql security invoker set search_path = public as $$
+declare loan_row public.finance_transactions%rowtype;
+declare new_expense_id uuid;
+begin
+ if auth.uid() is null or not exists(select 1 from public.admin_users where user_id=auth.uid()) then raise exception 'Not authorized'; end if;
+ update public.finance_transactions set loan_repaid_at=p_paid_date where id=p_loan_id and entry_type='income' and is_loan=true and loan_repaid_at is null returning * into loan_row;
+ if not found then raise exception 'Loan not found or already repaid'; end if;
+ insert into public.finance_transactions(entry_type,category,amount_dkk,item_amount_dkk,shipping_amount_dkk,transaction_date,description,counterparty,item_reference,loan_parent_id)
+ values('expense','loan_repayment',loan_row.amount_dkk,loan_row.item_amount_dkk,loan_row.shipping_amount_dkk,p_paid_date,loan_row.description,loan_row.counterparty,loan_row.item_reference,p_loan_id) returning id into new_expense_id;
+ update public.finance_transactions set loan_repayment_id=new_expense_id where id=p_loan_id;
+ return new_expense_id;
+end; $$;
+grant execute on function public.repay_finance_loan(uuid,date) to authenticated;
