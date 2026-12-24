@@ -234,11 +234,11 @@ with check (exists (select 1 from public.admin_users a where a.user_id = (select
 create table if not exists public.finance_transactions (
   id uuid primary key default gen_random_uuid(),
   entry_type text not null check (entry_type in ('income','expense')),
-  category text not null check (category in ('exhausts','purchases','shipping','materials','packaging','tools','cleaning','sales','services','advertising','website','fees','refund','other')),
+  category text not null check (category in ('exhausts','purchases','shipping','materials','packaging','tools','cleaning','sales','services','advertising','website','fees','refund','loan','other')),
   amount_dkk numeric(12,2) not null check (amount_dkk > 0),
   item_amount_dkk numeric(12,2) not null default 0 check (item_amount_dkk >= 0),
   shipping_amount_dkk numeric(12,2) not null default 0 check (shipping_amount_dkk >= 0),
-  constraint finance_category_matches_entry_type check ((entry_type = 'income' and category in ('sales','services','refund','other')) or (entry_type = 'expense' and category in ('exhausts','purchases','shipping','materials','packaging','tools','cleaning','advertising','website','fees','other'))),
+  constraint finance_category_matches_entry_type check ((entry_type = 'income' and category in ('sales','services','refund','loan','other')) or (entry_type = 'expense' and category in ('exhausts','purchases','shipping','materials','packaging','tools','cleaning','advertising','website','fees','other'))),
   description text not null,
   transaction_date date not null default current_date,
   counterparty text,
