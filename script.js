@@ -200,8 +200,8 @@ function financeRenderRows(){
  const rows=financeFiltered(),body=$("#finance-rows");
  body.innerHTML=rows.map(x=>'<tr><td>'+escapeHTML(x.transaction_date)+'</td><td><span class="pill">'+(x.entry_type==="income"?"Indtægt":"Udgift")+'</span>'+(x.is_loan?'<br><span class="hint">'+(x.loan_repaid_at?"Lån · tilbagebetalt "+escapeHTML(x.loan_repaid_at):"Lån · ikke tilbagebetalt")+'</span>':"")+(x.loan_parent_id?'<br><span class="hint">Lånet er tilbagebetalt</span>':"")+'</td><td>'+escapeHTML(FINANCE_CATEGORIES[x.category]||x.category)+'</td><td><b>'+escapeHTML(x.description)+'</b>'+(x.counterparty?'<br><span class="hint">'+escapeHTML(x.counterparty)+'</span>':"")+(x.item_reference?'<br><span class="hint">'+escapeHTML(x.item_reference)+'</span>':"")+'</td><td class="'+(x.entry_type==="income"?"finance-positive":"finance-negative")+'"><b>'+(x.entry_type==="income"?"+":"−")+financeMoney(x.amount_dkk)+'</b><br><span class="hint">Vare/ydelse: '+financeMoney(x.item_amount_dkk??x.amount_dkk)+'</span><br><span class="hint">Fragt: '+financeMoney(x.shipping_amount_dkk||0)+'</span></td><td>'+(x.is_loan&&!x.loan_repaid_at?'<button class="small" data-finance-repay="'+x.id+'">Markér tilbagebetalt</button> ':"")+'<button class="small secondary" data-finance-edit="'+x.id+'">Redigér</button> <button class="small secondary" data-finance-delete="'+x.id+'">Slet</button></td></tr>').join("")||'<tr><td colspan="6">Ingen registreringer matcher filtrene.</td></tr>';
  $("#finance-filter-summary").textContent=rows.length+" af "+financeEntries.length+" registreringer vises.";
- $$$("[data-finance-repay]").forEach(b=>b.onclick=()=>financeBeginRepayment(b.dataset.financeRepay));
- $$$("[data-finance-edit]").forEach(b=>b.onclick=()=>financeEdit(b.dataset.financeEdit));
+ $("[data-finance-repay]").forEach(b=>b.onclick=()=>financeBeginRepayment(b.dataset.financeRepay));
+ $("[data-finance-edit]").forEach(b=>b.onclick=()=>financeEdit(b.dataset.financeEdit));
  $$("[data-finance-delete]").forEach(b=>b.onclick=()=>financeDelete(b.dataset.financeDelete));
 }
 function financeBeginRepayment(id){const loan=financeEntries.find(x=>x.id===id);if(!loan||!loan.is_loan||loan.loan_repaid_at)return;financeRepaymentLoanId=id;const now=new Date(),today=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");$("#finance-repay-date").value=today;$("#finance-repay-description").textContent=loan.description+" · "+financeMoney(loan.amount_dkk);$("#finance-repay-status").textContent="";$("#finance-repay-panel").classList.remove("hidden");$("#finance-repay-panel").scrollIntoView({behavior:"smooth",block:"center"});}
@@ -244,7 +244,7 @@ async function initAdmin(){
  if(!db){locked.classList.remove("hidden");locked.innerHTML='<div class="admin-login-card"><h2>Supabase er ikke <span class="accent">tilsluttet.</span></h2><p class="muted">Udfyld Supabase-oplysningerne i config.js, og kør supabase-setup.sql i Supabase SQL Editor.</p></div>';return}
  if(!(await isAdmin())){locked.classList.remove("hidden");const loginForm=$("#admin-login-form");loginForm?.addEventListener("submit",async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(loginForm));const {error}=await db.auth.signInWithPassword({email:d.email,password:d.password});if(error){setStatus(loginForm,error.message,true);return}if(!(await isAdmin())){await db.auth.signOut();setStatus(loginForm,"Denne konto har ikke administratoradgang til PIPEWORKS.",true);return}location.reload()});return}
  content.classList.remove("hidden");initFinance();
- $$$("[data-admin-tab]").forEach(a=>a.addEventListener("click",()=>adminTab(a.dataset.adminTab)));
+ $("[data-admin-tab]").forEach(a=>a.addEventListener("click",()=>adminTab(a.dataset.adminTab)));
  $$("[data-jump]").forEach(b=>b.onclick=()=>adminTab(b.dataset.jump));
  $("#refresh-admin").onclick=adminRefresh;
  $("#logout-button").onclick=async e=>{e.preventDefault();await db.auth.signOut();location.reload()};
