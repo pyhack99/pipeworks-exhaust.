@@ -163,6 +163,15 @@ function bindAdminActions(){
 }
 
 const FINANCE_CATEGORIES={exhausts:"Udstødninger / varekøb",shipping:"Fragt og forsendelse",materials:"Materialer",packaging:"Emballage",tools:"Værktøj og udstyr",cleaning:"Rengøring og pleje",sales:"Salg af varer",services:"Service / Frisk op",advertising:"Markedsføring",website:"Hjemmeside og software",fees:"Gebyrer",refund:"Tilbagebetaling",other:"Andet"};
+const FINANCE_TYPE_CATEGORIES={
+ income:["sales","services","refund","other"],
+ expense:["exhausts","shipping","materials","packaging","tools","cleaning","advertising","website","fees","other"]
+};
+function financeUpdateCategoryOptions(selected){
+ const type=$("#finance-type").value,select=$("#finance-category"),allowed=FINANCE_TYPE_CATEGORIES[type]||FINANCE_TYPE_CATEGORIES.expense;
+ select.innerHTML=allowed.map(key=>'<option value="'+key+'">'+FINANCE_CATEGORIES[key]+'</option>').join("");
+ select.value=allowed.includes(selected)?selected:allowed[0];
+}
 let financeEntries=[];
 const financeDateFmt=new Intl.DateTimeFormat("da-DK");
 const financeMoney=n=>new Intl.NumberFormat("da-DK",{style:"currency",currency:"DKK",minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n||0));
@@ -191,7 +200,7 @@ function financeRenderRows(){
 }
 function financeEdit(id){
  const x=financeEntries.find(e=>e.id===id);if(!x)return;
- const f=$("#finance-form");Object.entries({id:x.id,entry_type:x.entry_type,category:x.category,amount_dkk:x.amount_dkk,transaction_date:x.transaction_date,description:x.description,counterparty:x.counterparty||"",item_reference:x.item_reference||""}).forEach(([k,v])=>{if(f.elements[k])f.elements[k].value=v});
+ const f=$("#finance-form");Object.entries({id:x.id,entry_type:x.entry_type,amount_dkk:x.amount_dkk,transaction_date:x.transaction_date,description:x.description,counterparty:x.counterparty||"",item_reference:x.item_reference||""}).forEach(([k,v])=>{if(f.elements[k])f.elements[k].value=v});financeUpdateCategoryOptions(x.category);
  $("#finance-form-title").textContent="Redigér registrering";$("#finance-submit").textContent="Gem ændringer";$("#finance-cancel").classList.remove("hidden");f.scrollIntoView({behavior:"smooth",block:"center"});
 }
 async function financeDelete(id){
@@ -207,10 +216,10 @@ function financeCsv(){
 }
 function initFinance(){
  const f=$("#finance-form"),now=new Date(),today=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");
- $("#finance-date").value=today;
+ $("#finance-date").value=today;financeUpdateCategoryOptions();$("#finance-type").addEventListener("change",()=>financeUpdateCategoryOptions());
  ["finance-filter-type","finance-filter-category","finance-filter-month","finance-sort"].forEach(id=>$("#"+id).addEventListener("change",financeRenderRows));
  $("#refresh-finance").onclick=financeRefresh;$("#finance-export").onclick=financeCsv;
- $("#finance-cancel").onclick=()=>{f.reset();f.elements.id.value="";$("#finance-date").value=today;$("#finance-form-title").textContent="＋ Ny registrering";$("#finance-submit").textContent="Gem registrering";$("#finance-cancel").classList.add("hidden");$("#finance-status").textContent=""};
+ $("#finance-cancel").onclick=()=>{f.reset();f.elements.id.value="";financeUpdateCategoryOptions();$("#finance-date").value=today;$("#finance-form-title").textContent="＋ Ny registrering";$("#finance-submit").textContent="Gem registrering";$("#finance-cancel").classList.add("hidden");$("#finance-status").textContent=""};
  f.onsubmit=async e=>{
   e.preventDefault();const d=Object.fromEntries(new FormData(f));
   const payload={entry_type:d.entry_type,category:d.category,amount_dkk:Number(d.amount_dkk),transaction_date:d.transaction_date,description:d.description.trim(),counterparty:d.counterparty.trim()||null,item_reference:d.item_reference.trim()||null};
