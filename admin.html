@@ -13,16 +13,17 @@
   <div class="stat"><strong id="finance-income">0 kr.</strong><span>Samlet indtægt</span></div>
   <div class="stat"><strong id="finance-expenses">0 kr.</strong><span>Samlede udgifter</span></div>
   <div class="stat"><strong id="finance-profit">0 kr.</strong><span>Resultat (indtægt − udgift)</span></div>
-  <div class="stat"><strong id="finance-count">0</strong><span>Registreringer</span></div>
+  <div class="stat"><strong id="finance-count">0</strong><span>Registreringer</span></div><div class="stat"><strong id="finance-item-expenses">0 kr.</strong><span>Udgifter ekskl. fragt</span></div><div class="stat"><strong id="finance-shipping-expenses">0 kr.</strong><span>Fragtudgifter</span></div>
  </div>
  <div class="feature finance-form-wrap"><div class="section-head"><div><h3 id="finance-form-title">＋ Ny registrering</h3><p>Beløb i DKK. Registrér køb og salg, når de sker.</p></div></div>
   <form id="finance-form" class="form-grid">
    <input type="hidden" name="id">
    <div class="field"><label for="finance-type">Type *</label><select name="entry_type" id="finance-type" required><option value="expense">Udgift</option><option value="income">Indtægt</option></select></div>
    <div class="field"><label for="finance-category">Kategori *</label><select name="category" id="finance-category" required>
-    <option value="exhausts">Udstødninger / varekøb</option><option value="shipping">Fragt og forsendelse</option><option value="materials">Materialer</option><option value="packaging">Emballage</option><option value="tools">Værktøj og udstyr</option><option value="cleaning">Rengøring og pleje</option><option value="sales">Salg af varer</option><option value="services">Service / Frisk op</option><option value="advertising">Markedsføring</option><option value="website">Hjemmeside og software</option><option value="fees">Gebyrer</option><option value="refund">Tilbagebetaling</option><option value="other">Andet</option>
+    <option value="exhausts">Udstødninger</option><option value="purchases">Andre varekøb</option><option value="shipping">Fragt og forsendelse</option><option value="materials">Materialer</option><option value="packaging">Emballage</option><option value="tools">Værktøj og udstyr</option><option value="cleaning">Rengøring og pleje</option><option value="sales">Salg af varer</option><option value="services">Service / Frisk op</option><option value="advertising">Markedsføring</option><option value="website">Hjemmeside og software</option><option value="fees">Gebyrer</option><option value="refund">Tilbagebetaling</option><option value="other">Andet</option>
    </select></div>
-   <div class="field"><label for="finance-amount">Beløb (kr.) *</label><input id="finance-amount" name="amount_dkk" type="number" min="0.01" step="0.01" required placeholder="0,00"></div>
+   <div class="field"><label for="finance-item-amount">Beløb for vare / ydelse (kr.) *</label><input id="finance-item-amount" name="item_amount_dkk" type="number" min="0.01" step="0.01" required placeholder="0,00"></div>
+   <div class="field"><label for="finance-shipping-amount">Fragt (kr.)</label><input id="finance-shipping-amount" name="shipping_amount_dkk" type="number" min="0" step="0.01" value="0" placeholder="0,00"><small>Indtast fragt separat – også hvis den er 0 kr.</small></div>
    <div class="field"><label for="finance-date">Dato *</label><input id="finance-date" name="transaction_date" type="date" required></div>
    <div class="field"><label for="finance-description">Beskrivelse *</label><input id="finance-description" name="description" required maxlength="180" placeholder="Fx køb af brugt udstødning"></div>
    <div class="field"><label for="finance-counterparty">Køber / sælger (valgfrit)</label><input id="finance-counterparty" name="counterparty" maxlength="120" placeholder="Navn eller butik"></div>
