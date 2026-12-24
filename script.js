@@ -244,11 +244,10 @@ async function initAdmin(){
  if(!db){locked.classList.remove("hidden");locked.innerHTML='<div class="admin-login-card"><h2>Supabase er ikke <span class="accent">tilsluttet.</span></h2><p class="muted">Udfyld Supabase-oplysningerne i config.js, og kør supabase-setup.sql i Supabase SQL Editor.</p></div>';return}
  if(!(await isAdmin())){locked.classList.remove("hidden");const loginForm=$("#admin-login-form");loginForm?.addEventListener("submit",async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(loginForm));const {error}=await db.auth.signInWithPassword({email:d.email,password:d.password});if(error){setStatus(loginForm,error.message,true);return}if(!(await isAdmin())){await db.auth.signOut();setStatus(loginForm,"Denne konto har ikke administratoradgang til PIPEWORKS.",true);return}location.reload()});return}
  content.classList.remove("hidden");initFinance();
- $ ("[data-admin-tab]").forEach(a=>a.addEventListener("click",()=>adminTab(a.dataset.adminTab)));
+ $("[data-admin-tab]").forEach(a=>a.addEventListener("click",()=>adminTab(a.dataset.adminTab)));
  $$("[data-jump]").forEach(b=>b.onclick=()=>adminTab(b.dataset.jump));
  $("#refresh-admin").onclick=adminRefresh;
  $("#logout-button").onclick=async e=>{e.preventDefault();await db.auth.signOut();location.reload()};
- await adminRefresh();await financeRefresh();
  $("#show-product-form").onclick=()=>$("#admin-product-form").classList.remove("hidden");
  $("#cancel-product-form").onclick=()=>$("#admin-product-form").classList.add("hidden");
  $("#admin-product-form").onsubmit=async e=>{e.preventDefault();const form=e.currentTarget,d=Object.fromEntries(new FormData(form));try{const selectedImages=[...form.elements.images.files];if(selectedImages.length>12)throw new Error("Du kan højst vælge 12 billeder pr. produkt.");const image_urls=[];for(const file of selectedImages){if(!file.type.startsWith("image/"))throw new Error("Kun billedfiler er tilladt.");if(file.size>5*1024*1024)throw new Error("Hvert billede må højst fylde 5 MB.");const safeName=file.name.replace(/[^a-z0-9.-]/gi,"");const path=`products/${crypto.randomUUID()}-${safeName}`;const {error:uploadError}=await db.storage.from(PRODUCT_BUCKET).upload(path,file,{contentType:file.type});if(uploadError)throw uploadError;image_urls.push(db.storage.from(PRODUCT_BUCKET).getPublicUrl(path).data.publicUrl)}const image_url=image_urls[0]||null;
@@ -257,6 +256,7 @@ async function initAdmin(){
  const fitments=d.fitments.split(",").map(x=>x.trim()).filter(Boolean);if(fitments.length){const {error:fitErr}=await db.from("product_fitments").insert(fitments.map(f=>({product_id:data.id,fitment_label:f})));if(fitErr)throw fitErr}
  form.reset();form.classList.add("hidden");toast("Produkt tilføjet");await adminRefresh();
  }catch(err){$("[data-admin-status]",form).textContent=err.message;}}
+  await Promise.allSettled([adminRefresh(),financeRefresh()]);
 }
 function boot(){
  initNav();if("serviceWorker" in navigator && location.protocol!=="file:"){navigator.serviceWorker.register("service-worker.js").catch(err=>console.warn("Service worker kunne ikke registreres",err));}const page=document.body.dataset.page;
