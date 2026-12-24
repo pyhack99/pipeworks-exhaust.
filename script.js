@@ -162,7 +162,7 @@ function bindAdminActions(){
  $$("[data-service-photo]").forEach(b=>b.onclick=async()=>{const {data,error}=await db.storage.from(STORAGE_BUCKET).createSignedUrl(b.dataset.servicePhoto,300);if(error)toast(error.message);else window.open(data.signedUrl,"_blank","noopener")});
 }
 
-const FINANCE_CATEGORIES={exhausts:"Udstødninger",purchases:"Andre varekøb",shipping:"Fragt og forsendelse",materials:"Materialer",packaging:"Emballage",tools:"Værktøj og udstyr",cleaning:"Rengøring og pleje",sales:"Salg af varer",services:"Service / Frisk op",advertising:"Markedsføring",website:"Hjemmeside og software",fees:"Gebyrer",refund:"Tilbagebetaling",other:"Andet"};
+const FINANCE_CATEGORIES={exhausts:"Udstødninger",purchases:"Andre varekøb",shipping:"Fragt og forsendelse",materials:"Materialer",packaging:"Emballage",tools:"Værktøj og udstyr",cleaning:"Rengøring og pleje",sales:"Salg af varer",services:"Service / Frisk op",advertising:"Markedsføring",website:"Hjemmeside og software",fees:"Gebyrer",refund:"Tilbagebetaling",other:"Andet",loan_repayment:"Tilbagebetaling af lån"};
 const FINANCE_TYPE_CATEGORIES={
  income:["sales","services","refund","other"],
  expense:["exhausts","purchases","shipping","materials","packaging","tools","cleaning","advertising","website","fees","other"]
