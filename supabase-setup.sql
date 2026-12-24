@@ -236,6 +236,7 @@ create table if not exists public.finance_transactions (
   entry_type text not null check (entry_type in ('income','expense')),
   category text not null check (category in ('exhausts','shipping','materials','packaging','tools','cleaning','sales','services','advertising','website','fees','refund','other')),
   amount_dkk numeric(12,2) not null check (amount_dkk > 0),
+  constraint finance_category_matches_entry_type check ((entry_type = 'income' and category in ('sales','services','refund','other')) or (entry_type = 'expense' and category in ('exhausts','shipping','materials','packaging','tools','cleaning','advertising','website','fees','other'))),
   description text not null,
   transaction_date date not null default current_date,
   counterparty text,
