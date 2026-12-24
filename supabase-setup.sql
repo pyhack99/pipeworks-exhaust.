@@ -234,9 +234,11 @@ with check (exists (select 1 from public.admin_users a where a.user_id = (select
 create table if not exists public.finance_transactions (
   id uuid primary key default gen_random_uuid(),
   entry_type text not null check (entry_type in ('income','expense')),
-  category text not null check (category in ('exhausts','shipping','materials','packaging','tools','cleaning','sales','services','advertising','website','fees','refund','other')),
+  category text not null check (category in ('exhausts','purchases','shipping','materials','packaging','tools','cleaning','sales','services','advertising','website','fees','refund','other')),
   amount_dkk numeric(12,2) not null check (amount_dkk > 0),
-  constraint finance_category_matches_entry_type check ((entry_type = 'income' and category in ('sales','services','refund','other')) or (entry_type = 'expense' and category in ('exhausts','shipping','materials','packaging','tools','cleaning','advertising','website','fees','other'))),
+  item_amount_dkk numeric(12,2) not null default 0 check (item_amount_dkk >= 0),
+  shipping_amount_dkk numeric(12,2) not null default 0 check (shipping_amount_dkk >= 0),
+  constraint finance_category_matches_entry_type check ((entry_type = 'income' and category in ('sales','services','refund','other')) or (entry_type = 'expense' and category in ('exhausts','purchases','shipping','materials','packaging','tools','cleaning','advertising','website','fees','other'))),
   description text not null,
   transaction_date date not null default current_date,
   counterparty text,
@@ -244,6 +246,14 @@ create table if not exists public.finance_transactions (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+-- Upgrade existing rows and keep the item/shipping split available.
+alter table public.finance_transactions add column if not exists item_amount_dkk numeric(12,2) not null default 0;
+alter table public.finance_transactions add column if not exists shipping_amount_dkk numeric(12,2) not null default 0;
+update public.finance_transactions set item_amount_dkk = amount_dkk where item_amount_dkk = 0 and shipping_amount_dkk = 0;
+alter table public.finance_transactions drop constraint if exists finance_transactions_category_check;
+alter table public.finance_transactions add constraint finance_transactions_category_check check (category in ('exhausts','purchases','shipping','materials','packaging','tools','cleaning','sales','services','advertising','website','fees','refund','other'));
+alter table public.finance_transactions drop constraint if exists finance_category_matches_entry_type;
+alter table public.finance_transactions add constraint finance_category_matches_entry_type check ((entry_type = 'income' and category in ('sales','services','refund','other')) or (entry_type = 'expense' and category in ('exhausts','purchases','shipping','materials','packaging','tools','cleaning','advertising','website','fees','other')));
 alter table public.finance_transactions enable row level security;
 grant select, insert, update, delete on public.finance_transactions to authenticated;
 drop policy if exists "Admins manage finance transactions" on public.finance_transactions;
