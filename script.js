@@ -161,11 +161,71 @@ function bindAdminActions(){
  $$("[data-save-service-note]").forEach(b=>b.onclick=async()=>{const id=b.dataset.saveServiceNote,n=$('[data-service-note="'+id+'"]').value;const {error}=await db.from("service_requests").update({admin_notes:n}).eq("id",id);toast(error?error.message:"Noten er gemt")});
  $$("[data-service-photo]").forEach(b=>b.onclick=async()=>{const {data,error}=await db.storage.from(STORAGE_BUCKET).createSignedUrl(b.dataset.servicePhoto,300);if(error)toast(error.message);else window.open(data.signedUrl,"_blank","noopener")});
 }
+
+const FINANCE_CATEGORIES={exhausts:"Udstødninger / varekøb",shipping:"Fragt og forsendelse",materials:"Materialer",packaging:"Emballage",tools:"Værktøj og udstyr",cleaning:"Rengøring og pleje",sales:"Salg af varer",services:"Service / Frisk op",advertising:"Markedsføring",website:"Hjemmeside og software",fees:"Gebyrer",refund:"Tilbagebetaling",other:"Andet"};
+let financeEntries=[];
+const financeDateFmt=new Intl.DateTimeFormat("da-DK");
+const financeMoney=n=>new Intl.NumberFormat("da-DK",{style:"currency",currency:"DKK",minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n||0));
+function financeFiltered(){
+ const type=$("#finance-filter-type")?.value||"all",cat=$("#finance-filter-category")?.value||"all",month=$("#finance-filter-month")?.value||"",sort=$("#finance-sort")?.value||"date-desc";
+ let rows=financeEntries.filter(x=>(type==="all"||x.entry_type===type)&&(cat==="all"||x.category===cat)&&(!month||String(x.transaction_date).startsWith(month)));
+ rows.sort((a,b)=>sort==="date-asc"?a.transaction_date.localeCompare(b.transaction_date):sort==="amount-desc"?Number(b.amount_dkk)-Number(a.amount_dkk):sort==="amount-asc"?Number(a.amount_dkk)-Number(b.amount_dkk):b.transaction_date.localeCompare(a.transaction_date));
+ return rows;
+}
+async function financeRefresh(){
+ const body=$("#finance-rows");if(body)body.innerHTML='<tr><td colspan="6">Henter…</td></tr>';
+ const {data,error}=await db.from("finance_transactions").select("*").order("transaction_date",{ascending:false}).order("created_at",{ascending:false});
+ if(error){if(body)body.innerHTML='<tr><td colspan="6">Kunne ikke hente økonomiposter: '+escapeHTML(error.message)+'</td></tr>';return}
+ financeEntries=data||[];
+ const income=financeEntries.filter(x=>x.entry_type==="income").reduce((n,x)=>n+Number(x.amount_dkk),0);
+ const expenses=financeEntries.filter(x=>x.entry_type==="expense").reduce((n,x)=>n+Number(x.amount_dkk),0);
+ $("#finance-income").textContent=financeMoney(income);$("#finance-expenses").textContent=financeMoney(expenses);$("#finance-profit").textContent=financeMoney(income-expenses);$("#finance-count").textContent=String(financeEntries.length);
+ financeRenderRows();
+}
+function financeRenderRows(){
+ const rows=financeFiltered(),body=$("#finance-rows");
+ body.innerHTML=rows.map(x=>'<tr><td>'+escapeHTML(x.transaction_date)+'</td><td><span class="pill">'+(x.entry_type==="income"?"Indtægt":"Udgift")+'</span></td><td>'+escapeHTML(FINANCE_CATEGORIES[x.category]||x.category)+'</td><td><b>'+escapeHTML(x.description)+'</b>'+(x.counterparty?'<br><span class="hint">'+escapeHTML(x.counterparty)+'</span>':"")+(x.item_reference?'<br><span class="hint">'+escapeHTML(x.item_reference)+'</span>':"")+'</td><td class="'+(x.entry_type==="income"?"finance-positive":"finance-negative")+'">'+(x.entry_type==="income"?"+":"−")+financeMoney(x.amount_dkk)+'</td><td><button class="small secondary" data-finance-edit="'+x.id+'">Redigér</button> <button class="small secondary" data-finance-delete="'+x.id+'">Slet</button></td></tr>').join("")||'<tr><td colspan="6">Ingen registreringer matcher filtrene.</td></tr>';
+ $("#finance-filter-summary").textContent=rows.length+" af "+financeEntries.length+" registreringer vises.";
+ $$("[data-finance-edit]").forEach(b=>b.onclick=()=>financeEdit(b.dataset.financeEdit));
+ $$("[data-finance-delete]").forEach(b=>b.onclick=()=>financeDelete(b.dataset.financeDelete));
+}
+function financeEdit(id){
+ const x=financeEntries.find(e=>e.id===id);if(!x)return;
+ const f=$("#finance-form");Object.entries({id:x.id,entry_type:x.entry_type,category:x.category,amount_dkk:x.amount_dkk,transaction_date:x.transaction_date,description:x.description,counterparty:x.counterparty||"",item_reference:x.item_reference||""}).forEach(([k,v])=>{if(f.elements[k])f.elements[k].value=v});
+ $("#finance-form-title").textContent="Redigér registrering";$("#finance-submit").textContent="Gem ændringer";$("#finance-cancel").classList.remove("hidden");f.scrollIntoView({behavior:"smooth",block:"center"});
+}
+async function financeDelete(id){
+ if(!confirm("Vil du slette denne økonomipost?"))return;
+ const {error}=await db.from("finance_transactions").delete().eq("id",id);
+ if(error){toast(error.message);return}toast("Registreringen er slettet");await financeRefresh();
+}
+function financeCsv(){
+ const rows=financeFiltered(),headers=["Dato","Type","Kategori","Beskrivelse","Modpart","Vare/ordre","Beløb DKK"];
+ const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+ const csv="\\uFEFF"+[headers,...rows.map(x=>[x.transaction_date,x.entry_type==="income"?"Indtægt":"Udgift",FINANCE_CATEGORIES[x.category]||x.category,x.description,x.counterparty,x.item_reference,Number(x.amount_dkk).toFixed(2)])].map(r=>r.map(q).join(";")).join("\\r\\n");
+ const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=url;a.download="pipeworks-oekonomi.csv";a.click();URL.revokeObjectURL(url);
+}
+function initFinance(){
+ const f=$("#finance-form"),today=new Date().toISOString().slice(0,10);
+ $("#finance-date").value=today;
+ ["finance-filter-type","finance-filter-category","finance-filter-month","finance-sort"].forEach(id=>$("#"+id).addEventListener("change",financeRenderRows));
+ $("#refresh-finance").onclick=financeRefresh;$("#finance-export").onclick=financeCsv;
+ $("#finance-cancel").onclick=()=>{f.reset();f.elements.id.value="";$("#finance-date").value=today;$("#finance-form-title").textContent="＋ Ny registrering";$("#finance-submit").textContent="Gem registrering";$("#finance-cancel").classList.add("hidden");$("#finance-status").textContent=""};
+ f.onsubmit=async e=>{
+  e.preventDefault();const d=Object.fromEntries(new FormData(f));
+  const payload={entry_type:d.entry_type,category:d.category,amount_dkk:Number(d.amount_dkk),transaction_date:d.transaction_date,description:d.description.trim(),counterparty:d.counterparty.trim()||null,item_reference:d.item_reference.trim()||null};
+  $("#finance-submit").disabled=true;$("#finance-status").textContent="Gemmer…";
+  const result=d.id?await db.from("finance_transactions").update(payload).eq("id",d.id):await db.from("finance_transactions").insert(payload);
+  $("#finance-submit").disabled=false;
+  if(result.error){$("#finance-status").textContent=result.error.message;return}
+  toast(d.id?"Registreringen er opdateret":"Registreringen er gemt");$("#finance-cancel").click();await financeRefresh();
+ };
+}
 async function initAdmin(){
  const locked=$("#admin-locked"),content=$("#admin-content");
  if(!db){locked.classList.remove("hidden");locked.innerHTML='<div class="admin-login-card"><h2>Supabase er ikke <span class="accent">tilsluttet.</span></h2><p class="muted">Udfyld Supabase-oplysningerne i config.js, og kør supabase-setup.sql i Supabase SQL Editor.</p></div>';return}
  if(!(await isAdmin())){locked.classList.remove("hidden");const loginForm=$("#admin-login-form");loginForm?.addEventListener("submit",async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(loginForm));const {error}=await db.auth.signInWithPassword({email:d.email,password:d.password});if(error){setStatus(loginForm,error.message,true);return}if(!(await isAdmin())){await db.auth.signOut();setStatus(loginForm,"Denne konto har ikke administratoradgang til PIPEWORKS.",true);return}location.reload()});return}
- content.classList.remove("hidden");await adminRefresh();
+ content.classList.remove("hidden");await adminRefresh();initFinance();await financeRefresh();
  $$ ("[data-admin-tab]").forEach(a=>a.addEventListener("click",()=>adminTab(a.dataset.adminTab)));
  $$("[data-jump]").forEach(b=>b.onclick=()=>adminTab(b.dataset.jump));
  $("#refresh-admin").onclick=adminRefresh;
