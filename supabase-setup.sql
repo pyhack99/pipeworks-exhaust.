@@ -228,3 +228,25 @@ create policy "Admins manage service requests" on public.service_requests
 for all to authenticated
 using (exists (select 1 from public.admin_users a where a.user_id = (select auth.uid())))
 with check (exists (select 1 from public.admin_users a where a.user_id = (select auth.uid())));
+
+
+-- Private PIPEWORKS bookkeeping ledger. Accessible only to signed-in admins.
+create table if not exists public.finance_transactions (
+  id uuid primary key default gen_random_uuid(),
+  entry_type text not null check (entry_type in ('income','expense')),
+  category text not null check (category in ('exhausts','shipping','materials','packaging','tools','cleaning','sales','services','advertising','website','fees','refund','other')),
+  amount_dkk numeric(12,2) not null check (amount_dkk > 0),
+  description text not null,
+  transaction_date date not null default current_date,
+  counterparty text,
+  item_reference text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table public.finance_transactions enable row level security;
+grant select, insert, update, delete on public.finance_transactions to authenticated;
+drop policy if exists "Admins manage finance transactions" on public.finance_transactions;
+create policy "Admins manage finance transactions" on public.finance_transactions
+for all to authenticated
+using (exists (select 1 from public.admin_users a where a.user_id = (select auth.uid())))
+with check (exists (select 1 from public.admin_users a where a.user_id = (select auth.uid())));
