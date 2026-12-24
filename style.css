@@ -199,3 +199,14 @@ body{background:var(--bg);color:var(--text)}
 .freshen-form .field textarea{min-height:82px}
 .freshen-form .notice{margin:10px 0;padding:10px 13px;font-size:.86rem}
 @media(max-width:600px){.freshen-hero{padding:20px 0 12px}.freshen-section{padding:14px 0 40px}.freshen-prices{gap:8px}.freshen-price{min-height:78px;padding:9px}.freshen-price strong{font-size:1.12rem}.freshen-price span{font-size:.74rem}.freshen-price small{font-size:.65rem}.freshen-form{padding:17px 14px}}
+
+/* Private admin finance ledger */
+.finance-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:18px 0 24px}
+.finance-stats .stat strong{font-size:clamp(1.2rem,2.4vw,1.8rem);overflow-wrap:anywhere}
+.finance-form-wrap,.finance-ledger{padding:22px;margin:18px 0}
+.finance-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}
+.finance-form-actions{grid-column:1/-1;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.finance-positive{color:#16834a;font-weight:800;white-space:nowrap}.finance-negative{color:#b42332;font-weight:800;white-space:nowrap}
+#finance-rows td{vertical-align:middle}
+@media(max-width:800px){.finance-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.finance-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.finance-form-wrap,.finance-ledger{padding:14px}.finance-filters{grid-template-columns:1fr}}
