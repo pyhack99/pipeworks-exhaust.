@@ -162,10 +162,10 @@ function bindAdminActions(){
  $$("[data-service-photo]").forEach(b=>b.onclick=async()=>{const {data,error}=await db.storage.from(STORAGE_BUCKET).createSignedUrl(b.dataset.servicePhoto,300);if(error)toast(error.message);else window.open(data.signedUrl,"_blank","noopener")});
 }
 
-const FINANCE_CATEGORIES={exhausts:"Udstødninger / varekøb",shipping:"Fragt og forsendelse",materials:"Materialer",packaging:"Emballage",tools:"Værktøj og udstyr",cleaning:"Rengøring og pleje",sales:"Salg af varer",services:"Service / Frisk op",advertising:"Markedsføring",website:"Hjemmeside og software",fees:"Gebyrer",refund:"Tilbagebetaling",other:"Andet"};
+const FINANCE_CATEGORIES={exhausts:"Udstødninger",purchases:"Andre varekøb",shipping:"Fragt og forsendelse",materials:"Materialer",packaging:"Emballage",tools:"Værktøj og udstyr",cleaning:"Rengøring og pleje",sales:"Salg af varer",services:"Service / Frisk op",advertising:"Markedsføring",website:"Hjemmeside og software",fees:"Gebyrer",refund:"Tilbagebetaling",other:"Andet"};
 const FINANCE_TYPE_CATEGORIES={
  income:["sales","services","refund","other"],
- expense:["exhausts","shipping","materials","packaging","tools","cleaning","advertising","website","fees","other"]
+ expense:["exhausts","purchases","shipping","materials","packaging","tools","cleaning","advertising","website","fees","other"]
 };
 function financeUpdateCategoryOptions(selected){
  const type=$("#finance-type").value,select=$("#finance-category"),allowed=FINANCE_TYPE_CATEGORIES[type]||FINANCE_TYPE_CATEGORIES.expense;
@@ -188,19 +188,22 @@ async function financeRefresh(){
  financeEntries=data||[];
  const income=financeEntries.filter(x=>x.entry_type==="income").reduce((n,x)=>n+Number(x.amount_dkk),0);
  const expenses=financeEntries.filter(x=>x.entry_type==="expense").reduce((n,x)=>n+Number(x.amount_dkk),0);
+ const itemExpenses=financeEntries.filter(x=>x.entry_type==="expense").reduce((n,x)=>n+Number(x.item_amount_dkk??x.amount_dkk),0);
+ const shippingExpenses=financeEntries.filter(x=>x.entry_type==="expense").reduce((n,x)=>n+Number(x.shipping_amount_dkk||0),0);
  $("#finance-income").textContent=financeMoney(income);$("#finance-expenses").textContent=financeMoney(expenses);$("#finance-profit").textContent=financeMoney(income-expenses);$("#finance-count").textContent=String(financeEntries.length);
+ $("#finance-item-expenses").textContent=financeMoney(itemExpenses);$("#finance-shipping-expenses").textContent=financeMoney(shippingExpenses);
  financeRenderRows();
 }
 function financeRenderRows(){
  const rows=financeFiltered(),body=$("#finance-rows");
- body.innerHTML=rows.map(x=>'<tr><td>'+escapeHTML(x.transaction_date)+'</td><td><span class="pill">'+(x.entry_type==="income"?"Indtægt":"Udgift")+'</span></td><td>'+escapeHTML(FINANCE_CATEGORIES[x.category]||x.category)+'</td><td><b>'+escapeHTML(x.description)+'</b>'+(x.counterparty?'<br><span class="hint">'+escapeHTML(x.counterparty)+'</span>':"")+(x.item_reference?'<br><span class="hint">'+escapeHTML(x.item_reference)+'</span>':"")+'</td><td class="'+(x.entry_type==="income"?"finance-positive":"finance-negative")+'">'+(x.entry_type==="income"?"+":"−")+financeMoney(x.amount_dkk)+'</td><td><button class="small secondary" data-finance-edit="'+x.id+'">Redigér</button> <button class="small secondary" data-finance-delete="'+x.id+'">Slet</button></td></tr>').join("")||'<tr><td colspan="6">Ingen registreringer matcher filtrene.</td></tr>';
+ body.innerHTML=rows.map(x=>'<tr><td>'+escapeHTML(x.transaction_date)+'</td><td><span class="pill">'+(x.entry_type==="income"?"Indtægt":"Udgift")+'</span></td><td>'+escapeHTML(FINANCE_CATEGORIES[x.category]||x.category)+'</td><td><b>'+escapeHTML(x.description)+'</b>'+(x.counterparty?'<br><span class="hint">'+escapeHTML(x.counterparty)+'</span>':"")+(x.item_reference?'<br><span class="hint">'+escapeHTML(x.item_reference)+'</span>':"")+'</td><td class="'+(x.entry_type==="income"?"finance-positive":"finance-negative")+'">'+(x.entry_type==="income"?"+":"−")+financeMoney(x.amount_dkk)+'</b><br><span class="hint">Vare/ydelse: '+financeMoney(x.item_amount_dkk??x.amount_dkk)+'</span><br><span class="hint">Fragt: '+financeMoney(x.shipping_amount_dkk||0)+'</span></td><td><button class="small secondary" data-finance-edit="'+x.id+'">Redigér</button> <button class="small secondary" data-finance-delete="'+x.id+'">Slet</button></td></tr>').join("")||'<tr><td colspan="6">Ingen registreringer matcher filtrene.</td></tr>';
  $("#finance-filter-summary").textContent=rows.length+" af "+financeEntries.length+" registreringer vises.";
  $$("[data-finance-edit]").forEach(b=>b.onclick=()=>financeEdit(b.dataset.financeEdit));
  $$("[data-finance-delete]").forEach(b=>b.onclick=()=>financeDelete(b.dataset.financeDelete));
 }
 function financeEdit(id){
  const x=financeEntries.find(e=>e.id===id);if(!x)return;
- const f=$("#finance-form");Object.entries({id:x.id,entry_type:x.entry_type,amount_dkk:x.amount_dkk,transaction_date:x.transaction_date,description:x.description,counterparty:x.counterparty||"",item_reference:x.item_reference||""}).forEach(([k,v])=>{if(f.elements[k])f.elements[k].value=v});financeUpdateCategoryOptions(x.category);
+ const f=$("#finance-form");Object.entries({id:x.id,entry_type:x.entry_type,item_amount_dkk:x.item_amount_dkk??x.amount_dkk,shipping_amount_dkk:x.shipping_amount_dkk??0,transaction_date:x.transaction_date,description:x.description,counterparty:x.counterparty||"",item_reference:x.item_reference||""}).forEach(([k,v])=>{if(f.elements[k])f.elements[k].value=v});financeUpdateCategoryOptions(x.category);
  $("#finance-form-title").textContent="Redigér registrering";$("#finance-submit").textContent="Gem ændringer";$("#finance-cancel").classList.remove("hidden");f.scrollIntoView({behavior:"smooth",block:"center"});
 }
 async function financeDelete(id){
@@ -209,9 +212,9 @@ async function financeDelete(id){
  if(error){toast(error.message);return}toast("Registreringen er slettet");await financeRefresh();
 }
 function financeCsv(){
- const rows=financeFiltered(),headers=["Dato","Type","Kategori","Beskrivelse","Modpart","Vare/ordre","Beløb DKK"];
+ const rows=financeFiltered(),headers=["Dato","Type","Kategori","Beskrivelse","Modpart","Vare/ordre","Vare/ydelse DKK","Fragt DKK","Total DKK"];
  const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
- const csv="\uFEFF"+[headers,...rows.map(x=>[x.transaction_date,x.entry_type==="income"?"Indtægt":"Udgift",FINANCE_CATEGORIES[x.category]||x.category,x.description,x.counterparty,x.item_reference,Number(x.amount_dkk).toFixed(2)])].map(r=>r.map(q).join(";")).join("\r\n");
+ const csv="\uFEFF"+[headers,...rows.map(x=>[x.transaction_date,x.entry_type==="income"?"Indtægt":"Udgift",FINANCE_CATEGORIES[x.category]||x.category,x.description,x.counterparty,x.item_reference,Number(x.item_amount_dkk??x.amount_dkk).toFixed(2),Number(x.shipping_amount_dkk||0).toFixed(2),Number(x.amount_dkk).toFixed(2)])].map(r=>r.map(q).join(";")).join("\r\n");
  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=url;a.download="pipeworks-oekonomi.csv";a.click();URL.revokeObjectURL(url);
 }
 function initFinance(){
@@ -222,7 +225,7 @@ function initFinance(){
  $("#finance-cancel").onclick=()=>{f.reset();f.elements.id.value="";financeUpdateCategoryOptions();$("#finance-date").value=today;$("#finance-form-title").textContent="＋ Ny registrering";$("#finance-submit").textContent="Gem registrering";$("#finance-cancel").classList.add("hidden");$("#finance-status").textContent=""};
  f.onsubmit=async e=>{
   e.preventDefault();const d=Object.fromEntries(new FormData(f));
-  const payload={entry_type:d.entry_type,category:d.category,amount_dkk:Number(d.amount_dkk),transaction_date:d.transaction_date,description:d.description.trim(),counterparty:d.counterparty.trim()||null,item_reference:d.item_reference.trim()||null};
+  const itemAmount=Number(d.item_amount_dkk),shippingAmount=Number(d.shipping_amount_dkk||0);if(!Number.isFinite(itemAmount)||itemAmount<=0||!Number.isFinite(shippingAmount)||shippingAmount<0){$("#finance-status").textContent="Kontrollér varebeløb og fragtbeløb.";return}const payload={entry_type:d.entry_type,category:d.category,item_amount_dkk:itemAmount,shipping_amount_dkk:shippingAmount,amount_dkk:itemAmount+shippingAmount,transaction_date:d.transaction_date,description:d.description.trim(),counterparty:d.counterparty.trim()||null,item_reference:d.item_reference.trim()||null};
   $("#finance-submit").disabled=true;$("#finance-status").textContent="Gemmer…";
   const result=d.id?await db.from("finance_transactions").update(payload).eq("id",d.id):await db.from("finance_transactions").insert(payload);
   $("#finance-submit").disabled=false;
