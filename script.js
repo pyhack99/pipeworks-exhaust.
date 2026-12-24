@@ -202,11 +202,11 @@ async function financeDelete(id){
 function financeCsv(){
  const rows=financeFiltered(),headers=["Dato","Type","Kategori","Beskrivelse","Modpart","Vare/ordre","Beløb DKK"];
  const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
- const csv="\\uFEFF"+[headers,...rows.map(x=>[x.transaction_date,x.entry_type==="income"?"Indtægt":"Udgift",FINANCE_CATEGORIES[x.category]||x.category,x.description,x.counterparty,x.item_reference,Number(x.amount_dkk).toFixed(2)])].map(r=>r.map(q).join(";")).join("\\r\\n");
+ const csv="\uFEFF"+[headers,...rows.map(x=>[x.transaction_date,x.entry_type==="income"?"Indtægt":"Udgift",FINANCE_CATEGORIES[x.category]||x.category,x.description,x.counterparty,x.item_reference,Number(x.amount_dkk).toFixed(2)])].map(r=>r.map(q).join(";")).join("\r\n");
  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=url;a.download="pipeworks-oekonomi.csv";a.click();URL.revokeObjectURL(url);
 }
 function initFinance(){
- const f=$("#finance-form"),today=new Date().toISOString().slice(0,10);
+ const f=$("#finance-form"),now=new Date(),today=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");
  $("#finance-date").value=today;
  ["finance-filter-type","finance-filter-category","finance-filter-month","finance-sort"].forEach(id=>$("#"+id).addEventListener("change",financeRenderRows));
  $("#refresh-finance").onclick=financeRefresh;$("#finance-export").onclick=financeCsv;
