@@ -243,12 +243,14 @@ create table if not exists public.finance_transactions (
   transaction_date date not null default current_date,
   counterparty text,
   item_reference text,
+  order_number text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 -- Upgrade existing rows and keep the item/shipping split available.
 alter table public.finance_transactions add column if not exists item_amount_dkk numeric(12,2) not null default 0;
 alter table public.finance_transactions add column if not exists shipping_amount_dkk numeric(12,2) not null default 0;
+alter table public.finance_transactions add column if not exists order_number text;
 update public.finance_transactions set item_amount_dkk = amount_dkk where item_amount_dkk = 0 and shipping_amount_dkk = 0;
 alter table public.finance_transactions drop constraint if exists finance_transactions_category_check;
 alter table public.finance_transactions add constraint finance_transactions_category_check check (category in ('exhausts','purchases','shipping','materials','packaging','tools','cleaning','sales','services','advertising','website','fees','refund','loan','other','loan_repayment'));
